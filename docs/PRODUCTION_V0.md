@@ -2,9 +2,9 @@
 
 **Target.** The native Supabase backend supports ChatGPT and Claude through the custom MCP (target revision `2026-07-28`) and the Registry, Authority and Workspace mini app surfaces. Shared login and OAuth consent have separate hosting. The official Supabase MCP is restricted to development and administration.
 
-**Production hosting.** The production and day-after plan selects Cloudflare for frontend hosting, DNS and protection. Identity targets Cloudflare Workers. The deployment gate requires testing both Next.js applications in their chosen Cloudflare runtime. The Vercel package is retained as development history.
+**Production hosting.** The production and day-after plan selects Cloudflare for frontend hosting, DNS and protection. Identity targets Cloudflare Workers. The deployment gate requires testing both Next.js applications in their chosen Cloudflare runtime.
 
-**Baseline:** seventeen reconciled migrations, 38 authenticated RPCs, 9 service-only RPCs, 9 private execution functions, MCP v6 with 19 tools and 3 resources, three private buckets, PGMQ 1.5.1. 129 previously passed SQL checks plus eleven read-tool and five Golden Path SQL assertions (145 distinct named SQL checks across iterations, not a complete rerun after v6); 15 identity unit tests; 4 MCP contract tests. Actual local authenticated MCP HTTP and Registry Golden Path passed using pinned Deno and local Supabase, including independent authenticated database persistence verification. Hosted v6 security smoke passed. Development Registry fixtures preserved; not production acceptance.
+**Baseline:** what is verified today, and where, is in [Status](STATUS.md).
 
 **Status:** [x] = completed in development baseline; [ ] = remaining production task. **P0** = release blocker; **P1** = later enhancement or separately gated capability. A checked item is not a claim of production deployment.
 
@@ -20,14 +20,13 @@
 ## B. Shared login and OAuth consent
 
 - [x] B01 (P0) — Supplied login-only Next.js application integrated as `apps/identity`: dark UI, login, signup, recovery, callback, passkey enrollment, consent, and sign-out. Source completion accepted by owner. Browser accessibility and runtime validation remain B02/B04.
-- [ ] B02 (P0) — Build, typecheck and dependency/security-check the actual Next.js package using its lockfile; test in a real browser. **Partial.** Node 22 build, typecheck, 16 tests and signed-out Chromium preview passed. See [test run](../TEST-RUN.md) for the observed results.
+- [ ] B02 (P0) — Build, typecheck and dependency/security-check the actual Next.js package using its lockfile; test in a real browser. **Partial.** Node 22 build, typecheck, 16 tests and signed-out Chromium preview passed. See [Status](STATUS.md).
 - [ ] B03 (P0) — Configure Supabase Site URL, exact redirect allowlist, `/oauth/consent`, WebAuthn RP ID/origins, production email delivery and an explicit enrollment/recovery policy. The permanent RP domain must precede real passkey enrollment.
 - [ ] B04 (P0) — Test sign-in, magic-link callback, passkey enrollment/sign-in, expired/cancelled challenge, sign-out and recovery. Include OAuth consent on its separate origin and verify the complete login-to-consent continuation. Keep a tested fallback while native passkeys are experimental.
 - [ ] B05 (P0) — Register approved OAuth clients with exact callbacks; test authorization code/PKCE, state, nonce where relevant, approve/deny, refresh, consent withdrawal and session revocation. Verify issuer, key rotation, audience/resource binding, expiry and access-token versus ID-token distinction. No dynamic registration by default; review client compatibility first.
 - [ ] B06 (P0) — Test existing identity link/unlink and person lookup through real sessions. No automatic Person linking by matching email and no global permissions from a link. Provide safe account security/revocation paths using native Auth, not workspace admin impersonation.
 - [ ] B07 (P1) — Additional passkey management UX and optional extra sign-in methods; no new management dashboard. OAuth client lifecycle can be an authorized operator workflow; project-wide Auth administration is not a workspace capability.
 
-- [x] B08 (P0) — Historical development evidence. The independent Vercel package, preview isolation and production-origin checks were prepared and four configuration tests passed.
 - [ ] B09 (P0) — Adapt the independent Identity build to Cloudflare Workers. Verify middleware, public configuration, the isolated preview, and login and consent on the deployed stable origins. Require an observed deployment and live browser evidence.
 
 ## C. Application authorization (shared SQL boundary)
@@ -121,11 +120,11 @@ A user can connect ChatGPT or Claude to the custom MCP, authenticate, select an 
 4. Authority pilot actions and eligible signers.
 5. Whether to activate Process execution in v0; approve machine identity, lease/retry and package contracts before activation.
 
-This is the current production tasklist. Foundation evidence is in VALIDATION. The permanent domain, production Supabase target, Cloudflare deployment and activation decisions remain open.
+This is the current production tasklist. The permanent domain, production Supabase target, Cloudflare deployment and activation decisions remain open.
 
 ## References
 
-- Current repository: `docs/CONTRACTS.md` §§5–9, 14; `docs/IDENTITY.md`; `docs/DECISIONS.md`; `VALIDATION.md`; `supabase/functions/mcp/index.ts`; `apps/identity/package.json`.
+- Current repository: `docs/CONTRACTS.md` §§5–9, 14; `docs/IDENTITY.md`; `docs/DECISIONS.md`; `docs/STATUS.md`; `supabase/functions/mcp/index.ts`; `apps/identity/package.json`.
 - Supabase OAuth: https://supabase.com/docs/guides/auth/oauth-server
 - Supabase MCP Auth: https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication
 - Supabase OAuth authorization flows: https://supabase.com/docs/guides/auth/oauth-server/oauth-flows
