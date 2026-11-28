@@ -20,8 +20,17 @@ def check(condition, label):
         raise AssertionError(label)
 
 
-def local_keys():
-    result = subprocess.run(['supabase', 'status', '-o', 'env'], capture_output=True, text=True, check=True)
+def database_scalar(container, sql):
+    result = subprocess.run(
+        ['docker', 'exec', container, 'psql', '-XAtq', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-c', sql],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=True,
+    )
+    return result.stdout.strip()
+
+
+def local_keys(workdir=None):
+    result = subprocess.run(['supabase', 'status', '-o', 'env'], cwd=workdir,
+                            capture_output=True, text=True, check=True)
     env = {}
     for line in result.stdout.splitlines():
         key, sep, value = line.partition('=')
@@ -62,6 +71,10 @@ class LocalAPI:
             return status, None
 
     def user(self, label):
+        user_id, email, session = self.user_session(label)
+        return user_id, email, session['access_token']
+
+    def user_session(self, label):
         email = f'{label}-{uuid.uuid4().hex}@example.invalid'
         password = secrets.token_urlsafe(24)
         _, user = self.request('/auth/v1/admin/users', admin=True, method='POST',
@@ -69,7 +82,7 @@ class LocalAPI:
         _, session = self.request('/auth/v1/token?grant_type=password', method='POST',
                                   data={'email': email, 'password': password})
         check(session.get('access_token'), 'Auth session not issued')
-        return user['id'], email, session['access_token']
+        return user['id'], email, session
 
     def rpc(self, name, token, args, allowed=(200, 204)):
         value = self.request('/rest/v1/rpc/' + name, token=token, method='POST', data=args, allowed=allowed)[1]

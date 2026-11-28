@@ -16,7 +16,9 @@ const clientAuth = { persistSession: false, autoRefreshToken: false, detectSessi
 const db = createClient(url, secretKey, { auth: clientAuth });
 const verifier = createClient(url, publishableKey, { auth: clientAuth });
 // RFC 9728 protected-resource metadata; the native Supabase Auth OAuth 2.1 server is the issuer.
-const resourceUrl = `${url.replace(/\/$/, '')}/functions/v1/mcp`;
+const projectUrl = url.replace(/\/$/, '');
+const issuerUrl = `${projectUrl}/auth/v1`;
+const resourceUrl = `${projectUrl}/functions/v1/mcp`;
 const resourceMetadataUrl = `${resourceUrl}/.well-known/oauth-protected-resource`;
 const challenge = `Bearer resource_metadata="${resourceMetadataUrl}"`;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -72,6 +74,14 @@ async function limitedBody(req: Request): Promise<Uint8Array> {
   let pos = 0; for (const c of chunks) { bytes.set(c, pos); pos += c.length; }
   return bytes;
 }
+function isDelegatedOperation(bytes: Uint8Array | undefined, method: string): boolean {
+  if (!bytes || (method !== 'tools/call' && method !== 'resources/read')) return false;
+  try {
+    const message = JSON.parse(new TextDecoder().decode(bytes));
+    return message?.jsonrpc === '2.0' && message.method === method &&
+      (typeof message.id === 'number' || typeof message.id === 'string');
+  } catch { return false; }
+}
 export async function serve(req: Request): Promise<Response> {
   const requestId = crypto.randomUUID();
   // Reject unconfigured external hosts/origins. Local defaults are explicit.
@@ -85,7 +95,7 @@ export async function serve(req: Request): Promise<Response> {
   if (req.method === 'GET' && new URL(req.url).pathname.endsWith('/.well-known/oauth-protected-resource')) {
     return Response.json({
       resource: resourceUrl,
-      authorization_servers: [`${url.replace(/\/$/, '')}/auth/v1`],
+      authorization_servers: [issuerUrl],
       bearer_methods_supported: ['header'],
       resource_name: 'mini system Registry MCP',
     }, { headers: { 'Cache-Control': 'public, max-age=300' } });
@@ -98,23 +108,34 @@ export async function serve(req: Request): Promise<Response> {
   let result: Response;
   let dispatch: Dispatch;
   let finish: (() => Promise<void>) | undefined;
+  let bytes: Uint8Array | undefined;
   if (jwt) {
     // Native OAuth access token: verify signature/expiry here for an early answer;
     // PostgREST verifies it again and the database derives identity only from it.
     const { data: verified, error: verifyError } = await verifier.auth.getClaims(jwt).catch(() => ({ data: null, error: true }));
     const claims = verified?.claims as Record<string, unknown> | undefined;
-    if (verifyError || !claims || claims.role !== 'authenticated' || typeof claims.client_id !== 'string' || typeof claims.session_id !== 'string') {
+    if (verifyError || !claims || claims.iss !== issuerUrl || claims.aud !== resourceUrl ||
+        claims.role !== 'authenticated' || typeof claims.client_id !== 'string' || typeof claims.session_id !== 'string') {
       return response(401, 'UNAUTHENTICATED', { 'WWW-Authenticate': challenge });
     }
     const userDb = createClient(url, publishableKey, { auth: clientAuth, global: { headers: { Authorization: `Bearer ${jwt}` } } });
-    let session: { ok: boolean; workspaces?: unknown[] };
+    if (req.method === 'POST') {
+      try { bytes = await limitedBody(req); }
+      catch (e) {
+        return e instanceof Error && e.message === 'PAYLOAD_TOO_LARGE'
+          ? response(413, 'PAYLOAD_TOO_LARGE') : response(500, 'REQUEST_FAILED');
+      }
+    }
+    const operation = isDelegatedOperation(bytes, method);
+    let session: { ok: boolean; code?: string; hasGrant?: boolean; workspaces?: unknown[] };
     try {
-      const { data, error } = await userDb.rpc('mcp_oauth_session');
+      const { data, error } = await userDb.rpc(operation ? 'mcp_oauth_access' : 'mcp_oauth_session');
       if (error) throw error;
       session = data;
     } catch { return response(503, 'AUTHORIZATION_UNAVAILABLE'); }
+    if (session.code === 'RATE_LIMITED') return response(429, 'RATE_LIMITED', { 'Retry-After': '60' });
     if (!session.ok) return response(401, 'UNAUTHENTICATED', { 'WWW-Authenticate': challenge });
-    if (!session.workspaces?.length) return response(403, 'NO_REGISTRY_GRANT');
+    if (operation ? !session.hasGrant : !session.workspaces?.length) return response(403, 'NO_REGISTRY_GRANT');
     const workspaceHeader = req.headers.get('mcp-workspace');
     if (workspaceHeader !== null && !uuidPattern.test(workspaceHeader)) return response(400, 'INVALID_WORKSPACE');
     dispatch = async (operation, args) => {
@@ -140,8 +161,8 @@ export async function serve(req: Request): Promise<Response> {
   try {
     if (req.method !== 'POST') { result = response(405, 'METHOD_NOT_ALLOWED', { Allow: 'POST' }); }
     else {
-      const bytes = await limitedBody(req);
-      const forwarded = new Request(req.url, { method: 'POST', headers: req.headers, body: new Uint8Array(bytes), signal: req.signal });
+      const payload = bytes ?? await limitedBody(req);
+      const forwarded = new Request(req.url, { method: 'POST', headers: req.headers, body: new Uint8Array(payload), signal: req.signal });
       const handler = createMcpHandler(() => {
         const server = new McpServer({ name: 'EntityGraph', title: 'mini system', version: '1.2.0' }, { cacheHints: { 'tools/list': { ttlMs: 30000, cacheScope: 'private' } } });
         for (const name of Object.keys(tools) as ToolName[]) {

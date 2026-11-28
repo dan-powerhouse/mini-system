@@ -27,7 +27,7 @@ def local_adapter(name, public, service):
         'SUPABASE_URL': BASE,
         'SUPABASE_SERVICE_ROLE_KEY': service,
         'SUPABASE_ANON_KEY': public,
-        'MCP_ALLOWED_HOSTS': '127.0.0.1:54321',
+        'MCP_ALLOWED_HOSTS': '127.0.0.1:54321,127.0.0.1:8000',
         'MCP_ALLOWED_ORIGINS': '',
     }
     workdir = FUNCTIONS / 'mcp' if name == 'mcp' else FUNCTIONS

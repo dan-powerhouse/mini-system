@@ -1,0 +1,27 @@
+name: Disposable Supabase recovery
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/recovery.yml'
+      - 'supabase/**'
+      - 'tests/supabase/**'
+  schedule:
+    - cron: '0 5 1 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.76.8
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.6
+      - run: python3 tests/supabase/recovery_drill.py --confirm-disposable

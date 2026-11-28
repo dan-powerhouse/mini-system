@@ -1,4 +1,6 @@
-# Identity host deployment — Vercel
+# Identity host deployment — historical Vercel candidate
+
+The production and day-after plan now targets Cloudflare. See the [current deployment gate](PRODUCTION_V0.md#b-shared-login-and-oauth-consent).
 
 The existing `apps/identity` Vercel package serves login and consent routes together. The production target separates login and OAuth consent hosting and keeps both independent of the mini apps. Supabase remains the identity issuer and application backend. No identity product name or domain is assigned here. Vercel deployment is pending an authorized account connection and successful build.
 

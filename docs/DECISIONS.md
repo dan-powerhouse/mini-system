@@ -1,5 +1,7 @@
 # Decision register
 
+The production and day-after plan selects Cloudflare for frontend hosting, DNS and protection, with Identity targeting Workers. The deployment gates are tracked in [Production v0](PRODUCTION_V0.md).
+
 Owner-confirmed production v0 direction (2026-11-27). The backend supports ChatGPT and Claude through the custom MCP (target revision `2026-07-28`) independently of the Registry, Authority and lightweight Workspace mini app surfaces. Shared login and OAuth consent are hosted separately so apps can reuse identity. The Registry visual language stays in place while surface hierarchy and the existing implementation are refined. The owner approved cryptographic signatures for Authority. The operation and signer policy remains open.
 
 Owner-confirmed MCP foundation (2026-11-24). The custom application MCP provides domain tools with enforced application rules. Official Supabase MCP is restricted to development/infrastructure administration. The old exactly-nine limit is superseded; preserve the nine existing tool contracts and three resources as compatibility core. Native delegated OAuth is in scope, but exact expanded signatures, grant/confirmation details and worker activation remain gated. No brand or permanent domain selected. Owner-approved independent Vercel hosting for the supplied dark login UI (2026-11-24); Supabase remains the identity authority and sole application backend.

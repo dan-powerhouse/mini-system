@@ -65,18 +65,8 @@ class ExchangeWorkflows(unittest.TestCase):
                 return error.code, error.headers, error.read()
 
     def upload(self, data, token):
-        boundary = 'test-' + uuid4().hex
-        head = (
-            f'--{boundary}\r\nContent-Disposition: form-data; name="workspaceId"\r\n\r\n'
-            f'{self.workspace}\r\n--{boundary}\r\n'
-            'Content-Disposition: form-data; name="file"; filename="registry.zip"\r\n'
-            'Content-Type: application/zip\r\n\r\n'
-        )
-        return self.http(
-            ADAPTER_URL, token, method='POST',
-            headers={'Content-Type': f'multipart/form-data; boundary={boundary}'},
-            data=head.encode() + data + f'\r\n--{boundary}--\r\n'.encode(),
-        )
+        headers, body = import_form(self.workspace, data)
+        return self.http(ADAPTER_URL, token, method='POST', headers=headers, data=body)
 
     def entities(self):
         return self.api.request(
@@ -143,6 +133,17 @@ class ExchangeWorkflows(unittest.TestCase):
                 self.assertEqual(manifest['checksums'][name], sha256(archive.read(name)).hexdigest())
             records = list(csv.DictReader(StringIO(archive.read('entities.csv').decode())))
         self.assertEqual([(row['id'], row['title']) for row in records], [(entity['id'], 'Original')])
+
+
+def import_form(workspace, data):
+    boundary = 'test-' + uuid4().hex
+    head = (
+        f'--{boundary}\r\nContent-Disposition: form-data; name="workspaceId"\r\n\r\n'
+        f'{workspace}\r\n--{boundary}\r\n'
+        'Content-Disposition: form-data; name="file"; filename="registry.zip"\r\n'
+        'Content-Type: application/zip\r\n\r\n'
+    )
+    return {'Content-Type': f'multipart/form-data; boundary={boundary}'}, head.encode() + data + f'\r\n--{boundary}--\r\n'.encode()
 
 
 if __name__ == '__main__':

@@ -16,6 +16,7 @@ export async function principal(req:Request){
  if(error||typeof sub!=='string'||data?.claims?.role!=='authenticated') throw new Error('UNAUTHENTICATED');
  const client=createClient(url,publishableKey,{auth,global:{headers:{Authorization:`Bearer ${token}`}}});
  const direct=await client.rpc('registry_direct_session');
+ if(direct.error?.code==='PT503')throw new Error('SERVICE_UNAVAILABLE');
  if(direct.error||direct.data!==true)throw new Error('FORBIDDEN');
  return {id:sub,client};
 }
