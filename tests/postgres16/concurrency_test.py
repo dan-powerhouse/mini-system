@@ -65,9 +65,9 @@ def race(owner, other, first, second, expected, suffix):
 
 
 def main():
-    # Strict guard: test harness database, no hosted/real Auth schema.
+    # Strict guard: test harness database, no hosted/real Auth schema (real Supabase Auth always has refresh_tokens).
     if os.environ.get('PGDATABASE')!='entitygraph_test': raise RuntimeError('Use only entitygraph_test')
-    if sql("select current_database()='entitygraph_test' and to_regclass('auth.users') is not null and to_regclass('auth.sessions') is null and (select count(*) from public.workspace)=0")!='t':
+    if sql("select current_database()='entitygraph_test' and to_regclass('auth.users') is not null and to_regclass('auth.refresh_tokens') is null and (select count(*) from public.workspace)=0")!='t':
         raise RuntimeError('Expected empty disposable regression database with Auth shim')
     owner,editor,w,e,b=[str(uuid.uuid4()) for _ in range(5)]
     try:
