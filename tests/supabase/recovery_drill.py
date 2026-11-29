@@ -71,12 +71,18 @@ def snapshot_database(container, archive):
 
 
 def restore_database(container, archive):
+    # postgres is not a superuser on Supabase, so pg_restore --disable-triggers is not available.
+    # Replay the data as SQL with session_replication_role=replica, as Supabase documents for restores.
     with archive.open('rb') as source:
-        subprocess.run(
-            ['docker', 'exec', '-i', container, 'pg_restore', '-U', 'postgres', '-d', 'postgres',
-             '--data-only', '--disable-triggers', '--single-transaction', '--exit-on-error'],
-            stdin=source, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
+        result = subprocess.run(
+            ['docker', 'exec', '-i', container, 'sh', '-c',
+             'pg_restore --data-only -f /tmp/restore.sql && '
+             'psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 --single-transaction '
+             '-c "SET session_replication_role = replica" -f /tmp/restore.sql'],
+            stdin=source, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
         )
+    if result.returncode:
+        raise SystemExit(f'database restore failed:\n{result.stderr[-2000:]}')
 
 
 def binary_request(url, *, method='GET', headers=None, body=None):
