@@ -1,0 +1,189 @@
+#!/usr/bin/env bash
+# Deploy mini system to production. The same script runs locally and in GitHub Actions
+# (.github/workflows/deploy.yml), with the same settings file and pinned tool versions.
+#
+#   bash scripts/deploy.sh all       [--dry-run]   backend, then identity, then verify
+#   bash scripts/deploy.sh backend   [--dry-run]   migrations, Edge Functions, secrets, Auth
+#   bash scripts/deploy.sh identity  [--dry-run]   build and publish the Identity Worker
+#   bash scripts/deploy.sh verify    [--dry-run]   read-only checks of the live deployment
+#
+# Public settings: deploy/production.env (committed, read as data, never executed).
+# Secrets, never written to disk or printed:
+#   SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD   backend and verify (hidden prompt locally)
+#   CLOUDFLARE_API_TOKEN                          identity in CI (locally: `wrangler login`)
+# Never resets or seeds the database and never runs `supabase config push`.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+SUPABASE_CLI_VERSION=2.76.8        # same as the CI database gates
+FUNCTIONS=(mcp import export publish exchange-cleanup)
+SETTINGS=deploy/production.env
+
+usage() { echo 'Usage: bash scripts/deploy.sh <all|backend|identity|verify> [--dry-run]' >&2; exit 2; }
+step() { printf '\n== %s\n' "$*"; }
+fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+
+target="${1:-}"; mode="${2:-}"
+case "$target" in all|backend|identity|verify) ;; *) usage ;; esac
+case "$mode" in ''|--dry-run) ;; *) usage ;; esac
+dry=false; [[ "$mode" == --dry-run ]] && dry=true
+ci=false; [[ "${GITHUB_ACTIONS:-}" == true ]] && ci=true
+
+run() { if $dry; then printf '  [dry-run] %s\n' "$*"; else "$@"; fi; }
+
+# --- settings: parse KEY=VALUE lines for known keys only; nothing is sourced or evaluated ---
+setting() {
+  local value
+  value="$(grep -E "^$1=" "$SETTINGS" | tail -n 1 | cut -d= -f2-)" || true
+  printf '%s' "$value"
+}
+SUPABASE_PROJECT_REF="$(setting SUPABASE_PROJECT_REF)"
+SUPABASE_PUBLISHABLE_KEY="$(setting SUPABASE_PUBLISHABLE_KEY)"
+IDENTITY_ORIGIN="$(setting IDENTITY_ORIGIN)"
+IDENTITY_PASSKEYS="$(setting IDENTITY_PASSKEYS)"
+CLOUDFLARE_ACCOUNT_ID="$(setting CLOUDFLARE_ACCOUNT_ID)"
+[[ "$SUPABASE_PROJECT_REF" =~ ^[a-z0-9]{20}$ ]] || fail "$SETTINGS: SUPABASE_PROJECT_REF is not a project ref"
+[[ "$SUPABASE_PUBLISHABLE_KEY" =~ ^sb_publishable_[A-Za-z0-9_-]+$ ]] || fail "$SETTINGS: SUPABASE_PUBLISHABLE_KEY must be a publishable key"
+[[ "$IDENTITY_PASSKEYS" =~ ^(on|off)$ ]] || fail "$SETTINGS: IDENTITY_PASSKEYS must be on or off"
+identity_ready=true
+[[ "$IDENTITY_ORIGIN" =~ ^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || identity_ready=false
+[[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]] || identity_ready=false
+if ! $identity_ready && [[ "$target" != backend ]]; then
+  fail "$SETTINGS: set IDENTITY_ORIGIN (https://host) and CLOUDFLARE_ACCOUNT_ID before deploying the Identity"
+fi
+ref="$SUPABASE_PROJECT_REF"
+project_url="https://${ref}.supabase.co"
+
+supabase_cli() {
+  if [[ "$(supabase --version 2>/dev/null || true)" == "$SUPABASE_CLI_VERSION" ]]; then
+    supabase "$@"
+  else
+    npx --yes "supabase@${SUPABASE_CLI_VERSION}" "$@"
+  fi
+}
+
+preflight() {
+  step "Preflight: ${target} → ${project_url}${IDENTITY_ORIGIN:+ and ${IDENTITY_ORIGIN}}"
+  command -v git >/dev/null || fail 'git is required'
+  command -v npx >/dev/null || fail 'Node.js 22 is required'
+  python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' || fail 'Python 3.11 or later is required'
+  git fetch --quiet origin main
+  local branch; branch="$(git rev-parse --abbrev-ref HEAD)"
+  if $ci; then branch="${GITHUB_REF_NAME:-$branch}"; fi
+  if [[ "$branch" != main || -n "$(git status --porcelain)" || "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
+    local msg head
+    head="$(git rev-parse --short HEAD)"
+    msg="deploy only from a clean main that matches origin/main (now: ${branch} ${head})"
+    if $dry; then echo "  WARNING: $msg"; else fail "$msg"; fi
+  fi
+  python3 scripts/check-migration-history.py
+  # Locally a person confirms the target; in CI the protected environment's reviewer does.
+  if ! $ci && ! $dry; then
+    read -r -p "Type the project ref to deploy ${target} to ${project_url}: " confirm
+    [[ "$confirm" == "$ref" ]] || fail 'project ref did not match; nothing changed'
+  fi
+}
+
+supabase_credentials() {
+  if $dry; then echo '  [dry-run] SUPABASE_ACCESS_TOKEN and SUPABASE_DB_PASSWORD from the environment or a hidden prompt'; return; fi
+  if [[ -z "${SUPABASE_ACCESS_TOKEN:-}" ]]; then
+    $ci && fail 'SUPABASE_ACCESS_TOKEN is not set in the production environment'
+    read -r -s -p '  Supabase access token: ' SUPABASE_ACCESS_TOKEN; echo
+  fi
+  if [[ -z "${SUPABASE_DB_PASSWORD:-}" ]]; then
+    $ci && fail 'SUPABASE_DB_PASSWORD is not set in the production environment'
+    read -r -s -p '  Database password: ' SUPABASE_DB_PASSWORD; echo
+  fi
+  [[ -n "$SUPABASE_ACCESS_TOKEN" && -n "$SUPABASE_DB_PASSWORD" ]] || fail 'both Supabase credentials are required'
+  export SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD
+}
+
+deploy_backend() {
+  supabase_credentials
+  step 'Backend 1/5 Database migrations'
+  run supabase_cli link --project-ref "$ref"
+  # Lists the pending migrations; asks locally, and the environment approval covers CI.
+  if $ci; then run supabase_cli db push --yes; else run supabase_cli db push; fi
+
+  step 'Backend 2/5 Exchange-cleanup secret (Edge secret and Vault)'
+  if $dry; then
+    echo '  [dry-run] generate a random secret; set EXCHANGE_CLEANUP_SECRET; upsert Vault project_url and exchange_cleanup_secret'
+  else
+    local secret envfile
+    secret="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+    $ci && echo "::add-mask::${secret}"
+    # Passed through a 0600 temp file so it never appears in the process list.
+    envfile="$(mktemp)"; chmod 600 "$envfile"
+    printf 'EXCHANGE_CLEANUP_SECRET=%s\n' "$secret" > "$envfile"
+    supabase_cli secrets set --project-ref "$ref" --env-file "$envfile" >/dev/null || { rm -f "$envfile"; fail 'could not set the Edge secret'; }
+    rm -f "$envfile"
+    EXCHANGE_CLEANUP_SECRET="$secret" PROJECT_REF="$ref" PROJECT_URL="$project_url" python3 scripts/deploy_vault.py
+  fi
+
+  step 'Backend 3/5 Edge Functions'
+  # Each function authenticates its own callers (config.toml sets verify_jwt = false).
+  for name in "${FUNCTIONS[@]}"; do
+    run supabase_cli functions deploy "$name" --project-ref "$ref" --no-verify-jwt --use-api
+  done
+
+  step 'Backend 4/5 MCP access-token hook'
+  run python3 scripts/configure_mcp_auth.py plan --project-ref "$ref"
+  run python3 scripts/configure_mcp_auth.py apply --project-ref "$ref"
+
+  step 'Backend 5/5 Auth URLs, OAuth server and passkeys for the Identity'
+  if $identity_ready; then
+    run python3 scripts/configure_identity_auth.py plan --project-ref "$ref" --identity-origin "$IDENTITY_ORIGIN" --passkeys "$IDENTITY_PASSKEYS"
+    run python3 scripts/configure_identity_auth.py apply --project-ref "$ref" --identity-origin "$IDENTITY_ORIGIN" --passkeys "$IDENTITY_PASSKEYS"
+  else
+    echo "  Skipped: IDENTITY_ORIGIN or CLOUDFLARE_ACCOUNT_ID is not set in $SETTINGS."
+  fi
+}
+
+deploy_identity() {
+  step 'Identity 1/2 Build for Cloudflare Workers'
+  if ! $dry && [[ -z "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+    $ci && fail 'CLOUDFLARE_API_TOKEN is not set in the production environment'
+    echo '  No CLOUDFLARE_API_TOKEN: using your wrangler login session.'
+  fi
+  local host="${IDENTITY_ORIGIN#https://}"
+  (
+    cd apps/identity
+    run npm ci --no-audit --no-fund
+    export IDENTITY_DEPLOY_ENV=production NEXT_PUBLIC_SUPABASE_URL="$project_url" \
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" NEXT_PUBLIC_IDENTITY_BASE_URL="$IDENTITY_ORIGIN" \
+      CLOUDFLARE_ACCOUNT_ID
+    run npm run cf:build
+    step 'Identity 2/2 Publish the Worker on its custom domain'
+    # Generated from wrangler.jsonc plus the route for IDENTITY_ORIGIN; gitignored.
+    run node -e '
+      const fs = require("fs");
+      const base = fs.readFileSync("wrangler.jsonc", "utf8").replace(/^\s*\/\/.*$/gm, "");
+      const config = JSON.parse(base);
+      config.routes = [{ pattern: process.argv[1], custom_domain: true }];
+      fs.writeFileSync("wrangler.deploy.jsonc", JSON.stringify(config, null, 2));
+    ' "$host"
+    run npx wrangler deploy --config wrangler.deploy.jsonc
+  )
+}
+
+verify_deployment() {
+  supabase_credentials
+  step 'Verify: Auth hook, OAuth server, OIDC, JWKS and MCP discovery'
+  run python3 scripts/configure_mcp_auth.py verify --project-ref "$ref"
+  step 'Verify: Auth settings and the live Identity sign-in page'
+  run python3 scripts/configure_identity_auth.py verify --project-ref "$ref" --identity-origin "$IDENTITY_ORIGIN" --passkeys "$IDENTITY_PASSKEYS"
+}
+
+preflight
+case "$target" in
+  backend) deploy_backend ;;
+  identity) deploy_identity ;;
+  verify) verify_deployment ;;
+  all) deploy_backend; deploy_identity; verify_deployment ;;
+esac
+
+step 'Done'
+if $dry; then echo '  Dry run only: nothing was changed.'; else
+  echo "  ${target} deployed for ${project_url}${IDENTITY_ORIGIN:+ / ${IDENTITY_ORIGIN}}."
+  echo "  If sign-in stops issuing tokens: python3 scripts/configure_mcp_auth.py disable --project-ref ${ref}"
+fi
