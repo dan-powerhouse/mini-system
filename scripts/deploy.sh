@@ -153,13 +153,24 @@ deploy_identity() {
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" NEXT_PUBLIC_IDENTITY_BASE_URL="$IDENTITY_ORIGIN" \
       CLOUDFLARE_ACCOUNT_ID
     run npm run cf:build
-    step 'Identity 2/2 Publish the Worker on its custom domain'
-    # Generated from wrangler.jsonc plus the route for IDENTITY_ORIGIN; gitignored.
+    step 'Identity 2/2 Publish the Worker'
+    # Generated from wrangler.jsonc for IDENTITY_ORIGIN (gitignored): a *.workers.dev origin uses the
+    # account's free workers.dev address; any other host becomes a custom-domain route.
     run node -e '
       const fs = require("fs");
       const base = fs.readFileSync("wrangler.jsonc", "utf8").replace(/^\s*\/\/.*$/gm, "");
       const config = JSON.parse(base);
-      config.routes = [{ pattern: process.argv[1], custom_domain: true }];
+      const host = process.argv[1];
+      if (host.endsWith(".workers.dev")) {
+        if (!host.startsWith(config.name + ".")) {
+          console.error("ERROR: a workers.dev origin must be https://" + config.name + ".<your-subdomain>.workers.dev");
+          process.exit(1);
+        }
+        config.workers_dev = true;
+        delete config.routes;
+      } else {
+        config.routes = [{ pattern: host, custom_domain: true }];
+      }
       fs.writeFileSync("wrangler.deploy.jsonc", JSON.stringify(config, null, 2));
     ' "$host"
     run npx wrangler deploy --config wrangler.deploy.jsonc
