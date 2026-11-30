@@ -29,6 +29,7 @@ except ImportError:  # run as python3 scripts/configure_identity_auth.py
 CONFIG = Path(__file__).resolve().parents[1] / "supabase" / "config.toml"
 CALLBACK_PATH = "/auth/callback"
 DISPLAY_NAME = "mini system"
+USER_AGENT = "mini-system-deploy-verify/1.0 (+https://github.com/dan-powerhouse/mini-system)"
 
 
 def identity_origin(value):
@@ -73,7 +74,8 @@ def differences(current, desired):
 def check_identity(origin):
     """The deployed Identity answers on its origin with the hardened headers."""
     try:
-        request = Request(f"{origin}/login", headers={"Accept": "text/html"})
+        # Cloudflare's browser checks refuse the default Python-urllib agent with HTTP 403.
+        request = Request(f"{origin}/login", headers={"Accept": "text/html", "User-Agent": USER_AGENT})
         with build_opener(NoRedirect()).open(request, timeout=30) as response:
             status, frame = response.status, response.headers.get("X-Frame-Options")
     except HTTPError as error:
