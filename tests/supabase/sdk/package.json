@@ -1,0 +1,11 @@
+{
+  "name": "mini-system-mcp-client-acceptance",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.4.0"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

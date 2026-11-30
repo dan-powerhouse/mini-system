@@ -46,20 +46,10 @@ All seven tools require an authorized existing workspace-bound credential and cu
 
 The first two call the existing native upsert RPCs with a null expected version: only creation is possible; existing definitions raise VERSION_CONFLICT. The new scope is opt-in and cannot be issued for a viewer/editor. Every call checks the current role; a role downgrade overrides an already-issued manage credential. Existing read/write tokens do not obtain new mutation permissions. All operations use the ticketed dispatcher, bounded results, existing RPC validation, and durable audit. No database-administration tool, arbitrary RPC, hardcoded ontology or new service is introduced. `get_entity_history` uses `audit_recent` and projects only audit metadata/versions, not raw snapshots.
 
-## Verification
+## Tests
 
-- Migration 20261125001951 is applied in Registry; exact SHA-256 94e435391f045a911e6494ef4a04bad3704f20a5b4dfc35ad7dbac53ac5926a7.
-- Frozen Deno 2.9.6 / MCP SDK 2.4.0 typecheck and 4/4 contract tests passed (`e7c17032e683354e156f`).
-- Eleven new and five existing MCP SQL checks passed against both local and hosted Supabase, using rollback fixtures. Includes scope, privacy, cross-workspace denial, viewer mutation denial and audit.
-- `tests/supabase/mcp_read_smoke.py --confirm-disposable --direct-deno` passed real local Auth/PostgREST and exact pinned adapter HTTP integration (`e4f984ae2e2b41b90026`): discovery, sixteen entries, seven structured reads, pagination, resource compatibility, denials and token revocation. The client must include `io.modelcontextprotocol/clientCapabilities` in the 2026-07-28 `_meta` envelope. CLI's bundled Edge runtime 1.70.3 cannot parse Deno lock v5; direct Deno verification is not a local Edge-runtime pass.
-- Hosted MCP v5 was superseded by v6; its 401 and 403 negative HTTP checks passed (`aa7d0169b862bf6b193c`). Authenticated hosted HTTP, actual LLM-client test and OAuth delegation remain outstanding.
-- Registry retains 2 workspaces, 5 entities, 1 relation, 3 Auth accounts; no OAuth clients installed and no fixture deletion.
+- SQL: `tests/mcp/read_tools.sql` and `tests/mcp/golden_path.sql` use rollback fixtures and cover scope, privacy, cross-workspace denial, viewer mutation denial and audit.
+- Edge: `bash scripts/check-edge.sh` runs the frozen type checks and contract tests.
+- HTTP: `python3 tests/supabase/run_mcp_local.py --confirm-disposable` runs the compatibility and Golden Path suites against local Auth, PostgREST and the adapter.
 
-
-Official SDK reference: https://ts.sdk.modelcontextprotocol.io/v2/api/%40modelcontextprotocol/server/server/mcp.html
-
-### Current v6 acceptance evidence
-
-- `20261125004055_mcp_golden_path.sql` applied and verified on Registry; SHA-256 `1e6773e44a41e70c52fa6956f13ea52bbdf1ca1ada092ef2b185aaac75b6f125`. Five SQL assertions passed locally and before/after hosted deployment. Previous eleven read and five compatibility checks passed locally after migration.
-- Frozen Deno compilation and four contract tests passed. `tests/supabase/run_mcp_local.py --confirm-disposable` passed both compatibility and Golden Path suites against the real local Supabase Auth/PostgREST and exact adapter. Final run `0b5c555fa5d38c02f4b9` checks discovery, dynamically generated ontology, all five entity kinds, four links, version conflict, denied mutations, signed audit pagination, tenant isolation and revocation. An independent authenticated Data API read verifies exact persisted entities/edges and exactly two successful create/update audit events; rejected operations did not change state.
-- Hosted Edge version 6 is ACTIVE; live unauthorized 401/unapproved Origin 403 checks passed. Registry still has two workspaces, five entities, one relation, three Auth users. No OAuth clients or grants activated. Browser login/OAuth, authorized hosted HTTP and actual LLM client journey are not verified. Vercel remains deferred.
+Current results are in [Status](STATUS.md). Official SDK reference: https://ts.sdk.modelcontextprotocol.io/v2/api/%40modelcontextprotocol/server/server/mcp.html
