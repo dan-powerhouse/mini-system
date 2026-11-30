@@ -1,0 +1,14 @@
+{
+  "_comment": "Type templates for Process Kinds, installed into a workspace by ops/deploy/bootstrap_access.py through template_upsert. A missing template is created; an existing one only gains the missing fields below, never loses or changes its own. Fields are optional so that the company's own Process Kinds of these types stay valid.",
+  "capability": [
+    {"name": "key", "dataType": "text"},
+    {"name": "maintainer", "dataType": "select", "options": ["platform", "workspace"], "default": "workspace"},
+    {"name": "package_version", "dataType": "text"}
+  ],
+  "procedure": [
+    {"name": "key", "dataType": "text"},
+    {"name": "maintainer", "dataType": "select", "options": ["platform", "workspace"], "default": "workspace"},
+    {"name": "package_version", "dataType": "text"},
+    {"name": "executor", "dataType": "text"}
+  ]
+}
