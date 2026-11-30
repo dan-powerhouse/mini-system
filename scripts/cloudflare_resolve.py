@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Find the Cloudflare account and the Identity's workers.dev origin from the API token.
+If the account has no workers.dev subdomain yet, create one (mini-system, or mini-system-<hex>).
 
 Reads CLOUDFLARE_API_TOKEN (and optionally CLOUDFLARE_ACCOUNT_ID) from the environment and prints
   CLOUDFLARE_ACCOUNT_ID=<32 hex>
@@ -8,6 +9,7 @@ Neither value is secret. Errors never include the token or raw API bodies.
 """
 import json
 import os
+import secrets
 from pathlib import Path
 import re
 import sys
@@ -23,13 +25,23 @@ API = "https://api.cloudflare.com/client/v4"
 WRANGLER = Path(__file__).resolve().parents[1] / "apps" / "identity" / "wrangler.jsonc"
 
 
-def cloudflare(path, token):
-    request = Request(f"{API}{path}", headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
+class NotFound(ConfigError):
+    pass
+
+
+def cloudflare(path, token, method="GET", data=None):
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    body = None if data is None else json.dumps(data).encode()
+    request = Request(f"{API}{path}", data=body, headers=headers, method=method)
     try:
         with build_opener(NoRedirect()).open(request, timeout=30) as response:
             body = json.load(response)
     except HTTPError as error:
         with error:
+            if error.code == 404:
+                raise NotFound(f"Cloudflare API {path.split('?')[0]} found nothing.") from None
             hint = " Check that the token is valid and uses the Edit Cloudflare Workers permissions." if error.code in (401, 403) else ""
             raise ConfigError(f"Cloudflare API {path.split('?')[0]} returned HTTP {error.code}.{hint}") from None
     except (OSError, ValueError):
@@ -59,12 +71,30 @@ def resolve(token, account_id=None):
         if len(ids) != 1:
             raise ConfigError(f"The token reaches {len(ids)} Cloudflare accounts; set CLOUDFLARE_ACCOUNT_ID in deploy/production.env.")
         account_id = ids[0]
-    result = cloudflare(f"/accounts/{account_id}/workers/subdomain", token)
-    subdomain = result.get("subdomain") if isinstance(result, dict) else None
-    if not subdomain or not re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?", subdomain):
-        raise ConfigError("This Cloudflare account has no workers.dev subdomain yet: open Workers & Pages "
-                          "in the dashboard once to create it, then run the deploy again.")
-    return account_id, f"https://{worker_name()}.{subdomain}.workers.dev"
+    return account_id, f"https://{worker_name()}.{workers_subdomain(account_id, token)}.workers.dev"
+
+
+def valid_subdomain(result):
+    name = result.get("subdomain") if isinstance(result, dict) else None
+    return name if name and re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?", name) else None
+
+
+def workers_subdomain(account_id, token):
+    path = f"/accounts/{account_id}/workers/subdomain"
+    try:
+        existing = valid_subdomain(cloudflare(path, token))
+    except NotFound:
+        existing = None
+    if existing:
+        return existing
+    # New accounts: claim a workers.dev subdomain once (it becomes part of the Identity address).
+    for name in ("mini-system", f"mini-system-{secrets.token_hex(3)}"):
+        try:
+            return valid_subdomain(cloudflare(path, token, method="PUT", data={"subdomain": name})) or name
+        except ConfigError:
+            continue
+    raise ConfigError("Could not create a workers.dev subdomain: open Workers & Pages in the Cloudflare "
+                      "dashboard once to create it, then run again.")
 
 
 def main():

@@ -30,9 +30,20 @@ class ResolveTest(unittest.TestCase):
             with self.assertRaisesRegex(ConfigError, "set CLOUDFLARE_ACCOUNT_ID"):
                 self.run_resolve([accounts])
 
-    def test_missing_subdomain_explains_the_one_time_dashboard_step(self):
-        with self.assertRaisesRegex(ConfigError, "no workers.dev subdomain yet"):
-            self.run_resolve([{"subdomain": ""}], account_id=ACCOUNT)
+    def test_missing_subdomain_is_created_once(self):
+        result = self.run_resolve([cf.NotFound("none"), {"subdomain": "mini-system"}], account_id=ACCOUNT)
+        self.assertEqual(result[1], "https://mini-identity.mini-system.workers.dev")
+        self.assertEqual(self.paths, [f"/accounts/{ACCOUNT}/workers/subdomain"] * 2)
+
+    def test_taken_name_falls_back_to_a_suffixed_one(self):
+        with patch.object(cf.secrets, "token_hex", return_value="abc123"):
+            result = self.run_resolve([{"subdomain": ""}, ConfigError("taken"), {"subdomain": "mini-system-abc123"}],
+                                      account_id=ACCOUNT)
+        self.assertEqual(result[1], "https://mini-identity.mini-system-abc123.workers.dev")
+
+    def test_explains_the_dashboard_step_when_creation_fails(self):
+        with self.assertRaisesRegex(ConfigError, "open Workers & Pages"):
+            self.run_resolve([cf.NotFound("none"), ConfigError("denied"), ConfigError("denied")], account_id=ACCOUNT)
 
     def test_rejects_bad_inputs_before_any_request(self):
         for token, account in ((None, None), ("has space", None), (TOKEN, "not-hex")):
