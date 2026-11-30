@@ -6,8 +6,8 @@ from threading import Thread
 import unittest
 from unittest.mock import patch
 
-from scripts import configure_identity_auth as identity
-from scripts.configure_mcp_auth import ConfigError
+from ops.deploy import configure_identity_auth as identity
+from ops.deploy.configure_mcp_auth import ConfigError
 
 
 REF = "testprojectreference"

@@ -6,7 +6,7 @@ from threading import Thread
 import unittest
 from unittest.mock import patch
 
-from scripts import configure_mcp_auth as config
+from ops.deploy import configure_mcp_auth as config
 
 
 REF = "testprojectreference"

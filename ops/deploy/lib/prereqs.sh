@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# Check and install the command-line tools the deploy scripts need. Sourced by scripts/go-live.sh
-# and scripts/deploy.sh. Every installation asks first. Supported: macOS (Homebrew, installed if
+# Check and install the command-line tools the deploy scripts need. Sourced by ops/deploy/go-live.sh
+# and ops/deploy/deploy.sh. Every installation asks first. Supported: macOS (Homebrew, installed if
 # missing) and Debian/Ubuntu (apt, official GitHub CLI and NodeSource repositories). Supabase CLI
 # and Wrangler are not installed globally: they run pinned through npm.
 

@@ -1,8 +1,8 @@
 import unittest
 from unittest.mock import patch
 
-from scripts import cloudflare_resolve as cf
-from scripts.configure_mcp_auth import ConfigError
+from ops.deploy import cloudflare_resolve as cf
+from ops.deploy.configure_mcp_auth import ConfigError
 
 ACCOUNT = "0123456789abcdef0123456789abcdef"
 TOKEN = "synthetic-cloudflare-token"

@@ -1,7 +1,7 @@
 import tomllib
 import unittest
 
-from scripts import functions_deploy_config as fdc
+from ops.deploy import functions_deploy_config as fdc
 
 FUNCTIONS = {"mcp", "import", "export", "publish", "exchange-cleanup"}
 

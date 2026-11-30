@@ -18,7 +18,7 @@ Technical working defaults: singular table names; public read surface with RLS, 
 
 - Process Kind is a registered reusable Center-defined standard, analogous to a skill package. Process is a many-to-one operational instantiation executed by Edges; it is never a Registry entity. Execution graph explicitly deferred until the rest is working.
 - Keep a separate Process table. Use immutable versioned standards so executions are reproducible. Exact package format, Edge identity/authorization, status transitions, dispatch, retry and lease policy are proposed implementation details; do not activate them until reviewed and tested.
-- Source migrations keep their exact IDs and SHA-256 hashes in `supabase/migration-manifest.json`, checked by `scripts/check-migration-history.py`. Never replay or rewrite an applied migration; append reviewed forward migrations. Preserve Registry. A fresh installation applies all of them on a real Supabase stack.
+- Source migrations keep their exact IDs and SHA-256 hashes in `supabase/migration-manifest.json`, checked by `ops/ci/check-migration-history.py`. Never replay or rewrite an applied migration; append reviewed forward migrations. Preserve Registry. A fresh installation applies all of them on a real Supabase stack.
 
 ## Exchange implementation boundary
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")/../supabase/functions/mcp"
+cd "$(dirname "$0")/../../supabase/functions/mcp"
 command -v deno >/dev/null || { echo 'Install Deno 2.9.6'; exit 1; }
 [[ "$(deno --version | head -1 | cut -d' ' -f2)" == 2.9.6 ]] || { echo 'Use Deno 2.9.6'; exit 1; }
 deno check --frozen index.ts candidate/register-read-tools.ts golden-tools.ts tool-ux_test.ts

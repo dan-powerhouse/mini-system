@@ -3,8 +3,8 @@ import io
 import unittest
 from unittest.mock import patch
 
-from scripts import bootstrap_access as ba
-from scripts.configure_mcp_auth import ConfigError
+from ops.deploy import bootstrap_access as ba
+from ops.deploy.configure_mcp_auth import ConfigError
 
 REF = "yhxvckavuwghgzbqrcxm"
 BASE = f"https://{REF}.supabase.co"

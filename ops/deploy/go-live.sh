@@ -3,8 +3,8 @@
 # Works on a new computer (macOS or Debian/Ubuntu): it installs Git, the GitHub CLI and Python if
 # missing (asking first), clones the repository to ~/mini-system and continues from there.
 #
-#   bash scripts/go-live.sh                     inside a checkout
-#   curl -fsSLo go-live.sh https://raw.githubusercontent.com/dan-powerhouse/mini-system/main/scripts/go-live.sh && bash go-live.sh
+#   bash ops/deploy/go-live.sh                     inside a checkout
+#   curl -fsSLo go-live.sh https://raw.githubusercontent.com/dan-powerhouse/mini-system/main/ops/deploy/go-live.sh && bash go-live.sh
 #
 # Secrets already in GitHub (environment or repository level) are kept. Otherwise you paste two
 # tokens; everything else is automatic:
@@ -20,7 +20,7 @@ set -euo pipefail
 
 REPO_SLUG=dan-powerhouse/mini-system
 REQUIRED_CHECKS='["database","postgres-regression","mcp-typecheck","identity","gitleaks"]'
-SETTINGS=deploy/production.env
+SETTINGS=ops/deploy/config/production.env
 
 step() { printf '\n== %s\n' "$*"; }
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -31,12 +31,9 @@ bootstrap() {
   command -v curl >/dev/null || fail 'curl is required'
   local branch lib dir
   lib="$(mktemp)"
-  # The deploy rails live on main once merged; before that, on their pull request branch.
-  for branch in main feat/deploy-hosted; do
-    curl -fsSL "https://raw.githubusercontent.com/${REPO_SLUG}/${branch}/scripts/lib/prereqs.sh" -o "$lib" 2>/dev/null && break
-    branch=""
-  done
-  [[ -n "$branch" ]] || fail "could not download the setup helpers from github.com/${REPO_SLUG}"
+  branch=main
+  curl -fsSL "https://raw.githubusercontent.com/${REPO_SLUG}/${branch}/ops/deploy/lib/prereqs.sh" -o "$lib" \
+    || fail "could not download the setup helpers from github.com/${REPO_SLUG}"
   # shellcheck source=lib/prereqs.sh
   source "$lib"; rm -f "$lib"
   ensure_tools git gh python
@@ -50,14 +47,14 @@ bootstrap() {
   fi
   git -C "$dir" checkout --quiet "$branch"
   git -C "$dir" pull --quiet --ff-only origin "$branch"
-  exec bash "$dir/scripts/go-live.sh"
+  exec bash "$dir/ops/deploy/go-live.sh"
 }
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
-if [[ -f "${script_dir}/lib/prereqs.sh" && -f "${script_dir}/../deploy/production.env" ]]; then
-  cd "${script_dir}/.."
+if [[ -f "${script_dir}/lib/prereqs.sh" && -f "${script_dir}/config/production.env" ]]; then
+  cd "${script_dir}/../.."
   # shellcheck source=lib/prereqs.sh
-  source scripts/lib/prereqs.sh
+  source ops/deploy/lib/prereqs.sh
   ensure_tools git gh python
   gh auth status >/dev/null 2>&1 || gh auth login
 else
@@ -162,7 +159,7 @@ identity_origin=""
 if ! keep CLOUDFLARE_API_TOKEN; then
   while true; do
     read -r -s -p '  Cloudflare API token: ' cloudflare_token; echo
-    if [[ -n "$cloudflare_token" ]] && resolved="$(CLOUDFLARE_API_TOKEN="$cloudflare_token" CLOUDFLARE_ACCOUNT_ID="" python3 scripts/cloudflare_resolve.py)"; then
+    if [[ -n "$cloudflare_token" ]] && resolved="$(CLOUDFLARE_API_TOKEN="$cloudflare_token" CLOUDFLARE_ACCOUNT_ID="" python3 ops/deploy/cloudflare_resolve.py)"; then
       identity_origin="${resolved##*IDENTITY_ORIGIN=}"
       echo "  The token works; the Identity will be at ${identity_origin}"
       break
@@ -244,9 +241,9 @@ if [[ "${protected:-}" == true ]]; then echo '  Already applied after the merges
 step '5/5 Workspace and MCP access for Claude and ChatGPT'
 echo '  Creates your workspace and grants the OAuth apps access, waiting while you connect them.'
 if ask '  Do it now?'; then
-  python3 scripts/bootstrap_access.py || echo '  Not finished. Run it again any time: python3 scripts/bootstrap_access.py'
+  python3 ops/deploy/bootstrap_access.py || echo '  Not finished. Run it again any time: python3 ops/deploy/bootstrap_access.py'
 else
-  echo '  Skipped. Run it any time: python3 scripts/bootstrap_access.py'
+  echo '  Skipped. Run it any time: python3 ops/deploy/bootstrap_access.py'
 fi
 
 step 'Done'

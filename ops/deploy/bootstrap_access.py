@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Bootstrap the owner's workspace and the MCP access for the OAuth apps.
 
-  python3 scripts/bootstrap_access.py [--email you@example.com] [--workspace NAME --slug SLUG]
+  python3 ops/deploy/bootstrap_access.py [--email you@example.com] [--workspace NAME --slug SLUG]
                                       [--wait SECONDS] [--project-ref REF]
 
 Run it on your own computer (go-live step 5/5 runs it for you). It is idempotent: run it again to
 add an app or to renew the grants, which last 89 days.
 
-1. Makes the OAuth apps match deploy/oauth-clients.json (scripts/oauth_clients.py).
+1. Makes the OAuth apps match ops/deploy/config/oauth-clients.json (ops/deploy/oauth_clients.py).
 2. Opens a short-lived session as the account owner: a sign-in link generated through the Auth admin
    API is exchanged immediately for a session. No email is sent. The session stays in memory and is
    signed out at the end.
@@ -33,13 +33,13 @@ from urllib.parse import quote
 from urllib.request import Request, build_opener
 
 try:
-    from scripts import oauth_clients
-    from scripts.configure_mcp_auth import ConfigError, NoRedirect
-except ImportError:  # run as python3 scripts/bootstrap_access.py
+    from ops.deploy import oauth_clients
+    from ops.deploy.configure_mcp_auth import ConfigError, NoRedirect
+except ImportError:  # run as python3 ops/deploy/bootstrap_access.py
     import oauth_clients
     from configure_mcp_auth import ConfigError, NoRedirect
 
-SETTINGS = Path(__file__).resolve().parents[1] / "deploy" / "production.env"
+SETTINGS = Path(__file__).resolve().parent / "config" / "production.env"
 READS = ["search_entities", "get_entity", "traverse", "resource_predicates", "resource_template", "get_context",
          "list_templates", "get_template", "list_predicates", "get_dashboard", "run_path_report",
          "list_saved_views", "get_entity_history"]
@@ -204,9 +204,9 @@ def main(argv=None, env=os.environ, ask=None, secret_input=getpass.getpass):
     try:
         publishable = setting("SUPABASE_PUBLISHABLE_KEY")
         if not re.fullmatch(r"[a-z0-9]{20}", args.project_ref or ""):
-            raise ConfigError("Use the 20-character Supabase project ref (SUPABASE_PROJECT_REF in deploy/production.env).")
+            raise ConfigError("Use the 20-character Supabase project ref (SUPABASE_PROJECT_REF in ops/deploy/config/production.env).")
         if not publishable.startswith("sb_publishable_"):
-            raise ConfigError("deploy/production.env needs SUPABASE_PUBLISHABLE_KEY.")
+            raise ConfigError("ops/deploy/config/production.env needs SUPABASE_PUBLISHABLE_KEY.")
         token = env.get("SUPABASE_ACCESS_TOKEN") or secret_input("  Supabase access token (hidden): ").strip()
         email = (args.email or ask("Your account email")).strip()
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
@@ -239,7 +239,7 @@ def main(argv=None, env=os.environ, ask=None, secret_input=getpass.getpass):
                   + ": the token from the first connection was issued before the grant.")
         if pending:
             print("  Not approved yet: " + ", ".join(pending)
-                  + ". Connect the app, then run this again: python3 scripts/bootstrap_access.py")
+                  + ". Connect the app, then run this again: python3 ops/deploy/bootstrap_access.py")
         print("  Grants last 89 days; run this again to renew them.")
         return 0 if not pending else 3
     except ConfigError as error:

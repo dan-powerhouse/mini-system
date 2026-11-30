@@ -2,9 +2,9 @@
 """Point hosted Supabase Auth at the Identity origin: Site URL, redirect allowlist,
 native OAuth server, anonymous sign-in and passkeys (WebAuthn relying party).
 
-  python3 scripts/configure_identity_auth.py plan   --project-ref REF --identity-origin https://id.example
-  python3 scripts/configure_identity_auth.py apply  --project-ref REF --identity-origin https://id.example
-  python3 scripts/configure_identity_auth.py verify --project-ref REF --identity-origin https://id.example
+  python3 ops/deploy/configure_identity_auth.py plan   --project-ref REF --identity-origin https://id.example
+  python3 ops/deploy/configure_identity_auth.py apply  --project-ref REF --identity-origin https://id.example
+  python3 ops/deploy/configure_identity_auth.py verify --project-ref REF --identity-origin https://id.example
 
 Reads SUPABASE_ACCESS_TOKEN from the environment. Patches only the fields below and reads them
 back. OAuth server and anonymous sign-in values come from supabase/config.toml; the origin is
@@ -22,11 +22,11 @@ from urllib.parse import urlsplit
 from urllib.request import Request, build_opener
 
 try:
-    from scripts.configure_mcp_auth import ConfigError, NoRedirect, request_json
-except ImportError:  # run as python3 scripts/configure_identity_auth.py
+    from ops.deploy.configure_mcp_auth import ConfigError, NoRedirect, request_json
+except ImportError:  # run as python3 ops/deploy/configure_identity_auth.py
     from configure_mcp_auth import ConfigError, NoRedirect, request_json
 
-CONFIG = Path(__file__).resolve().parents[1] / "supabase" / "config.toml"
+CONFIG = Path(__file__).resolve().parents[2] / "supabase" / "config.toml"
 CALLBACK_PATH = "/auth/callback"
 DISPLAY_NAME = "mini system"
 USER_AGENT = "mini-system-deploy-verify/1.0 (+https://github.com/dan-powerhouse/mini-system)"

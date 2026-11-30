@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import sys
 
-SOURCE = Path(__file__).resolve().parents[1] / "supabase" / "config.toml"
+SOURCE = Path(__file__).resolve().parents[2] / "supabase" / "config.toml"
 
 
 def enable(text, names):

@@ -10,7 +10,7 @@ import json
 import re
 import subprocess
 
-root = Path(__file__).resolve().parents[1]
+root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--live', action='store_true', help='compare exact history to a DB selected through standard PG environment variables')
 args = parser.parse_args()

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Upsert the Vault secrets used by the exchange-cleanup Cron job (see
-supabase/migrations/20261126170020_native_platform.sql). Called by scripts/deploy.sh.
+supabase/migrations/20261126170020_native_platform.sql). Called by ops/deploy/deploy.sh.
 
 Environment: PROJECT_REF, PROJECT_URL, EXCHANGE_CLEANUP_SECRET, SUPABASE_ACCESS_TOKEN.
 The values never reach stdout or logs; HTTP errors report only the status code.
@@ -9,8 +9,8 @@ import os
 import re
 
 try:
-    from scripts.configure_mcp_auth import ConfigError, request_json
-except ImportError:  # run as python3 scripts/deploy_vault.py
+    from ops.deploy.configure_mcp_auth import ConfigError, request_json
+except ImportError:  # run as python3 ops/deploy/deploy_vault.py
     from configure_mcp_auth import ConfigError, request_json
 
 

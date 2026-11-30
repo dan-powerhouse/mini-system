@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from scripts import oauth_clients as oc
-from scripts.configure_mcp_auth import ConfigError
+from ops.deploy import oauth_clients as oc
+from ops.deploy.configure_mcp_auth import ConfigError
 
 REF = "testprojectreference"
 SECRET = "sb_secret_synthetic_do_not_print"

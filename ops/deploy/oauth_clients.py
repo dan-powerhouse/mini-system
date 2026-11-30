@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Make the hosted OAuth apps match deploy/oauth-clients.json.
+"""Make the hosted OAuth apps match ops/deploy/config/oauth-clients.json.
 
-  python3 scripts/oauth_clients.py plan  --project-ref REF
-  python3 scripts/oauth_clients.py apply --project-ref REF
+  python3 ops/deploy/oauth_clients.py plan  --project-ref REF
+  python3 ops/deploy/oauth_clients.py apply --project-ref REF
 
 Every app is a public client (PKCE, token_endpoint_auth_method "none"): there is no client secret
 to copy, store or leak. The client IDs are not secret and are printed (and added to the GitHub
@@ -20,11 +20,11 @@ from urllib.error import HTTPError
 from urllib.request import Request, build_opener
 
 try:
-    from scripts.configure_mcp_auth import ConfigError, NoRedirect
-except ImportError:  # run as python3 scripts/oauth_clients.py
+    from ops.deploy.configure_mcp_auth import ConfigError, NoRedirect
+except ImportError:  # run as python3 ops/deploy/oauth_clients.py
     from configure_mcp_auth import ConfigError, NoRedirect
 
-CLIENTS = Path(__file__).resolve().parents[1] / "deploy" / "oauth-clients.json"
+CLIENTS = Path(__file__).resolve().parent / "config" / "oauth-clients.json"
 PUBLIC = {"token_endpoint_auth_method": "none", "grant_types": ["authorization_code", "refresh_token"],
           "response_types": ["code"]}
 
@@ -51,7 +51,7 @@ def desired_clients():
     data = json.loads(CLIENTS.read_text())
     clients = data.get("clients") if isinstance(data, dict) else None
     if not isinstance(clients, list) or not clients:
-        raise ConfigError("deploy/oauth-clients.json has no clients.")
+        raise ConfigError("ops/deploy/config/oauth-clients.json has no clients.")
     names = set()
     for client in clients:
         name, uris = client.get("client_name"), client.get("redirect_uris")
@@ -115,7 +115,7 @@ def sync(args, token):
     for row in rows:
         print(f"{row[0]:<10} {row[1]:<10} {row[2]:<38} {row[3]}")
     if unmanaged:
-        print("Not in deploy/oauth-clients.json (left as they are): " + ", ".join(map(str, unmanaged)))
+        print("Not in ops/deploy/config/oauth-clients.json (left as they are): " + ", ".join(map(str, unmanaged)))
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary and args.mode == "apply":
         with open(summary, "a") as out:

@@ -10,7 +10,7 @@ from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
-CONFIG = Path(__file__).resolve().parents[1] / "supabase" / "config.toml"
+CONFIG = Path(__file__).resolve().parents[2] / "supabase" / "config.toml"
 ENABLED = "hook_custom_access_token_enabled"
 URI = "hook_custom_access_token_uri"
 HOOK_URI = "pg-functions://postgres/private/mcp_access_token_hook"

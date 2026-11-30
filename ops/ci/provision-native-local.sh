@@ -2,10 +2,10 @@
 # Read-only verification of the native resources installed by migrations.
 # Local Docker container only; no replay or worker activation.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 container=supabase_db_entitygraph-local
 if [[ "${1:-}" != --confirm-local ]]; then
-  echo 'Usage: bash scripts/provision-native-local.sh --confirm-local' >&2; exit 2
+  echo 'Usage: bash ops/ci/provision-native-local.sh --confirm-local' >&2; exit 2
 fi
 command -v docker >/dev/null
 # Fixed local development container; never accepts a database URL or project ref.

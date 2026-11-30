@@ -2,8 +2,8 @@ import os
 import unittest
 from unittest.mock import patch
 
-from scripts import deploy_vault
-from scripts.configure_mcp_auth import ConfigError
+from ops.deploy import deploy_vault
+from ops.deploy.configure_mcp_auth import ConfigError
 
 REF = "testprojectreference"
 URL = f"https://{REF}.supabase.co"

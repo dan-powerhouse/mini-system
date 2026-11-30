@@ -2,10 +2,10 @@
 set -euo pipefail
 
 if [[ $# -ne 1 || $1 != --confirm-disposable ]]; then
-  echo 'Usage: bash scripts/check-application-ci.sh --confirm-disposable' >&2
+  echo 'Usage: bash ops/ci/check-application-ci.sh --confirm-disposable' >&2
   exit 2
 fi
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 # Extract only the public key. The CLI status command also returns server keys.
 export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY

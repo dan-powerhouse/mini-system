@@ -17,12 +17,12 @@ from urllib.error import HTTPError
 from urllib.request import Request, build_opener
 
 try:
-    from scripts.configure_mcp_auth import ConfigError, NoRedirect
-except ImportError:  # run as python3 scripts/cloudflare_resolve.py
+    from ops.deploy.configure_mcp_auth import ConfigError, NoRedirect
+except ImportError:  # run as python3 ops/deploy/cloudflare_resolve.py
     from configure_mcp_auth import ConfigError, NoRedirect
 
 API = "https://api.cloudflare.com/client/v4"
-WRANGLER = Path(__file__).resolve().parents[1] / "apps" / "identity" / "wrangler.jsonc"
+WRANGLER = Path(__file__).resolve().parents[2] / "apps" / "identity" / "wrangler.jsonc"
 
 
 class NotFound(ConfigError):
@@ -69,7 +69,7 @@ def resolve(token, account_id=None):
         accounts = cloudflare("/accounts?per_page=50", token)
         ids = [a.get("id") for a in accounts or [] if isinstance(a, dict) and re.fullmatch(r"[0-9a-f]{32}", str(a.get("id")))]
         if len(ids) != 1:
-            raise ConfigError(f"The token reaches {len(ids)} Cloudflare accounts; set CLOUDFLARE_ACCOUNT_ID in deploy/production.env.")
+            raise ConfigError(f"The token reaches {len(ids)} Cloudflare accounts; set CLOUDFLARE_ACCOUNT_ID in ops/deploy/config/production.env.")
         account_id = ids[0]
     return account_id, f"https://{worker_name()}.{workers_subdomain(account_id, token)}.workers.dev"
 

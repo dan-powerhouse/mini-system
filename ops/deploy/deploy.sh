@@ -2,13 +2,13 @@
 # Deploy mini system to production. The same script runs locally and in GitHub Actions
 # (.github/workflows/deploy.yml), with the same settings file and pinned tool versions.
 #
-#   bash scripts/deploy.sh all       [--dry-run]   resolve, backend, identity, verify
-#   bash scripts/deploy.sh resolve   [--dry-run]   find the Cloudflare account and workers.dev origin
-#   bash scripts/deploy.sh backend   [--dry-run]   migrations, Edge Functions, secrets, Auth, OAuth apps
-#   bash scripts/deploy.sh identity  [--dry-run]   build and publish the Identity Worker
-#   bash scripts/deploy.sh verify    [--dry-run]   read-only checks of the live deployment
+#   bash ops/deploy/deploy.sh all       [--dry-run]   resolve, backend, identity, verify
+#   bash ops/deploy/deploy.sh resolve   [--dry-run]   find the Cloudflare account and workers.dev origin
+#   bash ops/deploy/deploy.sh backend   [--dry-run]   migrations, Edge Functions, secrets, Auth, OAuth apps
+#   bash ops/deploy/deploy.sh identity  [--dry-run]   build and publish the Identity Worker
+#   bash ops/deploy/deploy.sh verify    [--dry-run]   read-only checks of the live deployment
 #
-# Public settings: deploy/production.env (committed, read as data, never executed). A blank
+# Public settings: ops/deploy/config/production.env (committed, read as data, never executed). A blank
 # IDENTITY_ORIGIN or CLOUDFLARE_ACCOUNT_ID is resolved from the Cloudflare token (`resolve`).
 # Secrets, never written to disk or printed (hidden prompt locally, environment secrets in CI):
 #   SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD   backend and verify
@@ -17,15 +17,15 @@
 # On a computer without the tools, it installs Git, Python 3.11+ and Node.js 22 (asking first).
 # shellcheck source-path=SCRIPTDIR
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 # shellcheck source=lib/prereqs.sh
-source scripts/lib/prereqs.sh
+source ops/deploy/lib/prereqs.sh
 
 SUPABASE_CLI_VERSION=2.76.8        # same as the CI database gates
 FUNCTIONS=(mcp import export publish exchange-cleanup)
-SETTINGS=deploy/production.env
+SETTINGS=ops/deploy/config/production.env
 
-usage() { echo 'Usage: bash scripts/deploy.sh <all|resolve|backend|identity|verify> [--dry-run]' >&2; exit 2; }
+usage() { echo 'Usage: bash ops/deploy/deploy.sh <all|resolve|backend|identity|verify> [--dry-run]' >&2; exit 2; }
 step() { printf '\n== %s\n' "$*"; }
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
@@ -81,7 +81,7 @@ preflight() {
     msg="deploy only from a clean main that matches origin/main (now: ${branch} ${head})"
     if $dry; then echo "  WARNING: $msg"; else fail "$msg"; fi
   fi
-  python3 scripts/check-migration-history.py
+  python3 ops/ci/check-migration-history.py
   # Locally a person confirms the target; in CI the protected environment's reviewer does.
   if ! $ci && ! $dry && [[ "$target" != resolve ]]; then
     read -r -p "Type the project ref to deploy ${target} to ${project_url}: " confirm
@@ -122,7 +122,7 @@ deploy_backend() {
     printf 'EXCHANGE_CLEANUP_SECRET=%s\n' "$secret" > "$envfile"
     supabase_cli secrets set --project-ref "$ref" --env-file "$envfile" >/dev/null || { rm -f "$envfile"; fail 'could not set the Edge secret'; }
     rm -f "$envfile"
-    EXCHANGE_CLEANUP_SECRET="$secret" PROJECT_REF="$ref" PROJECT_URL="$project_url" python3 scripts/deploy_vault.py
+    EXCHANGE_CLEANUP_SECRET="$secret" PROJECT_REF="$ref" PROJECT_URL="$project_url" python3 ops/deploy/deploy_vault.py
   fi
 
   step 'Backend 3/6 Edge Functions'
@@ -134,7 +134,7 @@ deploy_backend() {
     workdir="$(mktemp -d)"
     mkdir -p "$workdir/supabase"
     cp -R supabase/functions "$workdir/supabase/functions"
-    python3 scripts/functions_deploy_config.py "$workdir/supabase/config.toml" "${FUNCTIONS[@]}"
+    python3 ops/deploy/functions_deploy_config.py "$workdir/supabase/config.toml" "${FUNCTIONS[@]}"
   fi
   for name in "${FUNCTIONS[@]}"; do
     run supabase_cli --workdir "${workdir:-<copy of supabase/>}" functions deploy "$name" --project-ref "$ref" --no-verify-jwt --use-api
@@ -142,20 +142,20 @@ deploy_backend() {
   [[ -n "$workdir" && -d "$workdir/supabase" ]] && rm -rf -- "$workdir"
 
   step 'Backend 4/6 MCP access-token hook'
-  run python3 scripts/configure_mcp_auth.py plan --project-ref "$ref"
-  run python3 scripts/configure_mcp_auth.py apply --project-ref "$ref"
+  run python3 ops/deploy/configure_mcp_auth.py plan --project-ref "$ref"
+  run python3 ops/deploy/configure_mcp_auth.py apply --project-ref "$ref"
 
   step 'Backend 5/6 Auth URLs, OAuth server and passkeys for the Identity'
   if identity_known; then
-    run python3 scripts/configure_identity_auth.py plan --project-ref "$ref" --identity-origin "$IDENTITY_ORIGIN" --passkeys "$IDENTITY_PASSKEYS"
-    run python3 scripts/configure_identity_auth.py apply --project-ref "$ref" --identity-origin "$IDENTITY_ORIGIN" --passkeys "$IDENTITY_PASSKEYS"
+    run python3 ops/deploy/configure_identity_auth.py plan --project-ref "$ref" --identity-origin "$IDENTITY_ORIGIN" --passkeys "$IDENTITY_PASSKEYS"
+    run python3 ops/deploy/configure_identity_auth.py apply --project-ref "$ref" --identity-origin "$IDENTITY_ORIGIN" --passkeys "$IDENTITY_PASSKEYS"
   else
     echo "  Skipped: the Identity origin is not known yet (run resolve first, or deploy all)."
   fi
 
-  step 'Backend 6/6 OAuth apps (deploy/oauth-clients.json)'
+  step 'Backend 6/6 OAuth apps (ops/deploy/config/oauth-clients.json)'
   if identity_known; then
-    run python3 scripts/oauth_clients.py apply --project-ref "$ref"
+    run python3 ops/deploy/oauth_clients.py apply --project-ref "$ref"
   else
     echo "  Skipped: the OAuth server is enabled together with the Identity Auth settings."
   fi
@@ -176,7 +176,7 @@ resolve_identity() {
   if identity_known; then echo "  From $SETTINGS: ${IDENTITY_ORIGIN}"; return; fi
   cloudflare_credentials
   if $dry; then
-    echo '  [dry-run] python3 scripts/cloudflare_resolve.py'
+    echo '  [dry-run] python3 ops/deploy/cloudflare_resolve.py'
     # Example values so the rest of the dry run shows the real flow.
     IDENTITY_ORIGIN="${IDENTITY_ORIGIN:-https://mini-identity.example-subdomain.workers.dev}"
     CLOUDFLARE_ACCOUNT_ID="${CLOUDFLARE_ACCOUNT_ID:-00000000000000000000000000000000}"
@@ -189,7 +189,7 @@ resolve_identity() {
       CLOUDFLARE_ACCOUNT_ID=*) CLOUDFLARE_ACCOUNT_ID="${line#*=}" ;;
       IDENTITY_ORIGIN=*) [[ -n "$IDENTITY_ORIGIN" ]] || IDENTITY_ORIGIN="${line#*=}" ;;
     esac
-  done < <(CLOUDFLARE_ACCOUNT_ID="$CLOUDFLARE_ACCOUNT_ID" python3 scripts/cloudflare_resolve.py || echo FAILED)
+  done < <(CLOUDFLARE_ACCOUNT_ID="$CLOUDFLARE_ACCOUNT_ID" python3 ops/deploy/cloudflare_resolve.py || echo FAILED)
   identity_known || fail 'could not resolve the Identity origin (see the error above)'
   echo "  Identity origin: ${IDENTITY_ORIGIN}"
   # Later steps of the same CI job read these (they are not secrets).
@@ -238,9 +238,9 @@ verify_deployment() {
   identity_known || $dry || fail "no Identity origin: run the resolve step first or set IDENTITY_ORIGIN in $SETTINGS"
   supabase_credentials
   step 'Verify: Auth hook, OAuth server, OIDC, JWKS and MCP discovery'
-  run python3 scripts/configure_mcp_auth.py verify --project-ref "$ref"
+  run python3 ops/deploy/configure_mcp_auth.py verify --project-ref "$ref"
   step 'Verify: Auth settings and the live Identity sign-in page'
-  run python3 scripts/configure_identity_auth.py verify --project-ref "$ref" --identity-origin "$IDENTITY_ORIGIN" --passkeys "$IDENTITY_PASSKEYS"
+  run python3 ops/deploy/configure_identity_auth.py verify --project-ref "$ref" --identity-origin "$IDENTITY_ORIGIN" --passkeys "$IDENTITY_PASSKEYS"
 }
 
 preflight
@@ -257,5 +257,5 @@ if $dry; then echo '  Dry run only: nothing was changed.'
 elif [[ "$target" == resolve ]]; then echo "  Resolved ${IDENTITY_ORIGIN} (nothing was changed)."
 else
   echo "  ${target} finished for ${project_url}${IDENTITY_ORIGIN:+ and ${IDENTITY_ORIGIN}}."
-  echo "  If sign-in stops issuing tokens: python3 scripts/configure_mcp_auth.py disable --project-ref ${ref}"
+  echo "  If sign-in stops issuing tokens: python3 ops/deploy/configure_mcp_auth.py disable --project-ref ${ref}"
 fi

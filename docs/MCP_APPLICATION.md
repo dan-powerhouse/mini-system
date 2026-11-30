@@ -49,7 +49,7 @@ The first two call the existing native upsert RPCs with a null expected version:
 ## Tests
 
 - SQL: `tests/mcp/read_tools.sql` and `tests/mcp/golden_path.sql` use rollback fixtures and cover scope, privacy, cross-workspace denial, viewer mutation denial and audit.
-- Edge: `bash scripts/check-edge.sh` runs the frozen type checks and contract tests.
+- Edge: `bash ops/ci/check-edge.sh` runs the frozen type checks and contract tests.
 - HTTP: `python3 tests/supabase/run_mcp_local.py --confirm-disposable` runs the compatibility and Golden Path suites against local Auth, PostgREST and the adapter.
 
 Current results are in [Status](STATUS.md). Official SDK reference: https://ts.sdk.modelcontextprotocol.io/v2/api/%40modelcontextprotocol/server/server/mcp.html

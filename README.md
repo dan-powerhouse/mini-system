@@ -32,11 +32,12 @@ For Identity, run `npm ci` and `npm run dev` from `apps/identity`. The sign-in s
 | [supabase](supabase/config.toml) | Database migrations, generated types, local configuration and Edge Functions |
 | [tests](tests/README.md) | Standalone PostgreSQL and full-stack verification |
 | [docs](docs/README.md) | Architecture, API reference, deployment and release status |
-| [scripts](scripts/) | Local provisioning and source migration verification |
+| [ops](ops/) | Development and integration automation: CI checks, deploy, maintenance and their tests (never Registry data) |
+| [registry](registry/) | Platform-maintained Registry content: the system procedures as Process Kind packages |
 
 ## Local backend and tests
 
-For a disposable local dev stack, install Docker and Supabase CLI 2.76.8 and run `bash scripts/provision-local.sh` from the repository root. Use [tests/README.md](tests/README.md) for the full-stack Auth, MCP and exchange checks. The source migration manifest can be checked offline with `python3 scripts/check-migration-history.py`.
+For a disposable local dev stack, install Docker and Supabase CLI 2.76.8 and run `bash ops/ci/provision-local.sh` from the repository root. Use [tests/README.md](tests/README.md) for the full-stack Auth, MCP and exchange checks. The source migration manifest can be checked offline with `python3 ops/ci/check-migration-history.py`.
 
 In each app directory, run `npm test` and `npm run build`. See [Status](docs/STATUS.md) for what is verified and the [production checklist](docs/PRODUCTION_V0.md) for open release gates.
 
