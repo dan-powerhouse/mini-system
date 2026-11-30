@@ -14,8 +14,12 @@
 #   SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD   backend and verify
 #   CLOUDFLARE_API_TOKEN                          resolve and identity
 # Never resets or seeds the database and never runs `supabase config push`.
+# On a computer without the tools, it installs Git, Python 3.11+ and Node.js 22 (asking first).
+# shellcheck source-path=SCRIPTDIR
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=lib/prereqs.sh
+source scripts/lib/prereqs.sh
 
 SUPABASE_CLI_VERSION=2.76.8        # same as the CI database gates
 FUNCTIONS=(mcp import export publish exchange-cleanup)
@@ -32,6 +36,9 @@ dry=false; [[ "$mode" == --dry-run ]] && dry=true
 ci=false; [[ "${GITHUB_ACTIONS:-}" == true ]] && ci=true
 
 run() { if $dry; then printf '  [dry-run] %s\n' "$*"; else "$@"; fi; }
+
+# Locally: install what is missing. In CI the setup actions provide the tools (this only checks).
+ensure_tools git python node
 
 # --- settings: parse KEY=VALUE lines for known keys only; nothing is sourced or evaluated ---
 setting() {
@@ -65,9 +72,6 @@ supabase_cli() {
 
 preflight() {
   step "Preflight: ${target} → ${project_url}"
-  command -v git >/dev/null || fail 'git is required'
-  command -v npx >/dev/null || fail 'Node.js 22 is required'
-  python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' || fail 'Python 3.11 or later is required'
   git fetch --quiet origin main
   local branch; branch="$(git rev-parse --abbrev-ref HEAD)"
   if $ci; then branch="${GITHUB_REF_NAME:-$branch}"; fi

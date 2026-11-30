@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Put mini system in production with one command (safe to rerun, e.g. to rotate a token).
-# Run it in the mini-system checkout, on your computer, with the GitHub CLI (https://cli.github.com):
+# Works on a new computer (macOS or Debian/Ubuntu): it installs Git, the GitHub CLI and Python if
+# missing (asking first), clones the repository to ~/mini-system and continues from there.
 #
-#   bash scripts/go-live.sh
+#   bash scripts/go-live.sh                     inside a checkout
+#   curl -fsSLo go-live.sh https://raw.githubusercontent.com/dan-powerhouse/mini-system/main/scripts/go-live.sh && bash go-live.sh
 #
-# You only paste two tokens; everything else is automatic:
+# Secrets already in GitHub (environment or repository level) are kept. Otherwise you paste two
+# tokens; everything else is automatic:
 #   1. GitHub environment "production": you as required reviewer, deployments from main only.
 #   2. Secrets: the Supabase and Cloudflare tokens (hidden prompt, checked against their APIs) and a
 #      new random database password, set on Supabase through its API. Sent to GitHub on stdin; never
@@ -12,9 +15,10 @@
 #   3. Optionally: merge the open pull requests that bring the deploy rails, approve and watch the
 #      first deploy.
 #   4. Branch protection on main: pull requests and the CI checks below must pass.
+# shellcheck source-path=SCRIPTDIR
 set -euo pipefail
-cd "$(dirname "$0")/.."
 
+REPO_SLUG=dan-powerhouse/mini-system
 REQUIRED_CHECKS='["database","postgres-regression","mcp-typecheck","identity","gitleaks"]'
 SETTINGS=deploy/production.env
 
@@ -22,9 +26,44 @@ step() { printf '\n== %s\n' "$*"; }
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 ask() { local answer; read -r -p "$1 [y/N] " answer; [[ "$answer" =~ ^[Yy]$ ]]; }
 
-command -v gh >/dev/null || fail 'install the GitHub CLI first: https://cli.github.com'
-gh auth status >/dev/null 2>&1 || gh auth login
-python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' || fail 'Python 3.11 or later is required'
+# --- new computer: get the tools and the repository, then continue from the checkout -----------
+bootstrap() {
+  command -v curl >/dev/null || fail 'curl is required'
+  local branch lib dir
+  lib="$(mktemp)"
+  # The deploy rails live on main once merged; before that, on their pull request branch.
+  for branch in main feat/deploy-hosted; do
+    curl -fsSL "https://raw.githubusercontent.com/${REPO_SLUG}/${branch}/scripts/lib/prereqs.sh" -o "$lib" 2>/dev/null && break
+    branch=""
+  done
+  [[ -n "$branch" ]] || fail "could not download the setup helpers from github.com/${REPO_SLUG}"
+  # shellcheck source=lib/prereqs.sh
+  source "$lib"; rm -f "$lib"
+  ensure_tools git gh python
+  gh auth status >/dev/null 2>&1 || gh auth login
+  dir="${MINI_DIR:-$HOME/mini-system}"
+  if [[ -d "$dir/.git" ]]; then
+    echo "  Using the existing checkout in ${dir}."
+    git -C "$dir" fetch --quiet origin
+  else
+    gh repo clone "$REPO_SLUG" "$dir"
+  fi
+  git -C "$dir" checkout --quiet "$branch"
+  git -C "$dir" pull --quiet --ff-only origin "$branch"
+  exec bash "$dir/scripts/go-live.sh"
+}
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
+if [[ -f "${script_dir}/lib/prereqs.sh" && -f "${script_dir}/../deploy/production.env" ]]; then
+  cd "${script_dir}/.."
+  # shellcheck source=lib/prereqs.sh
+  source scripts/lib/prereqs.sh
+  ensure_tools git gh python
+  gh auth status >/dev/null 2>&1 || gh auth login
+else
+  bootstrap
+fi
+
 repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)" || fail 'run this inside the mini-system checkout'
 ref="$(grep -E '^SUPABASE_PROJECT_REF=' "$SETTINGS" | cut -d= -f2-)"
 [[ "$ref" =~ ^[a-z0-9]{20}$ ]] || fail "$SETTINGS has no SUPABASE_PROJECT_REF"
@@ -50,10 +89,15 @@ fi
 echo "  Reviewer: $(gh api user -q .login); deployments from main only."
 
 step '2/4 Secrets'
-existing="$(gh secret list --env production --repo "$repo" --json name -q '.[].name' 2>/dev/null || true)"
-store() { printf '%s' "$2" | gh secret set "$1" --env production --repo "$repo"; echo "  Saved $1."; }
-has() { grep -qx "$1" <<< "$existing"; }
-keep() { has "$1" && ! ask "  $1 is already set. Replace it?"; }
+env_secrets="$(gh secret list --env production --repo "$repo" --json name -q '.[].name' 2>/dev/null || true)"
+repo_secrets="$(gh secret list --repo "$repo" --json name -q '.[].name' 2>/dev/null || true)"
+store() { printf '%s' "$2" | gh secret set "$1" --env production --repo "$repo"; echo "  Saved $1 in the production environment."; }
+# A secret already in GitHub (environment or repository level) is kept as it is.
+keep() {
+  if grep -qx "$1" <<< "$env_secrets"; then echo "  $1: already set in the production environment."; return 0; fi
+  if grep -qx "$1" <<< "$repo_secrets"; then echo "  $1: already set as a repository secret."; return 0; fi
+  return 1
+}
 
 check_supabase_token() {
   CHECK_VALUE="$1" CHECK_REF="$ref" python3 - <<'PY'
@@ -92,9 +136,7 @@ PY
 }
 
 supabase_token=""
-if keep SUPABASE_ACCESS_TOKEN; then
-  echo '  Kept SUPABASE_ACCESS_TOKEN.'
-else
+if ! keep SUPABASE_ACCESS_TOKEN; then
   while true; do
     read -r -s -p '  Supabase access token: ' supabase_token; echo
     [[ -n "$supabase_token" ]] && check_supabase_token "$supabase_token" && break
@@ -103,9 +145,7 @@ else
   store SUPABASE_ACCESS_TOKEN "$supabase_token"
 fi
 
-if keep SUPABASE_DB_PASSWORD; then
-  echo '  Kept SUPABASE_DB_PASSWORD.'
-else
+if ! keep SUPABASE_DB_PASSWORD; then
   if [[ -z "$supabase_token" ]]; then
     read -r -s -p '  Supabase access token (to set a new database password): ' supabase_token; echo
     check_supabase_token "$supabase_token" || fail 'the Supabase token was rejected'
@@ -118,9 +158,7 @@ fi
 unset supabase_token
 
 identity_origin=""
-if keep CLOUDFLARE_API_TOKEN; then
-  echo '  Kept CLOUDFLARE_API_TOKEN.'
-else
+if ! keep CLOUDFLARE_API_TOKEN; then
   while true; do
     read -r -s -p '  Cloudflare API token: ' cloudflare_token; echo
     if [[ -n "$cloudflare_token" ]] && resolved="$(CLOUDFLARE_API_TOKEN="$cloudflare_token" CLOUDFLARE_ACCOUNT_ID="" python3 scripts/cloudflare_resolve.py)"; then
@@ -132,6 +170,12 @@ else
   done
   store CLOUDFLARE_API_TOKEN "$cloudflare_token"
   unset cloudflare_token
+fi
+
+# The deploy never needs the Supabase secret key; in GitHub it is only exposure.
+if grep -qx SUPABASE_SECRET_KEY <<< "$repo_secrets" &&
+    ask '  SUPABASE_SECRET_KEY is stored in GitHub but never used and grants full database access. Delete it?'; then
+  gh secret delete SUPABASE_SECRET_KEY --repo "$repo" && echo '  Deleted SUPABASE_SECRET_KEY.'
 fi
 
 step '3/4 Merge the deploy rails and run the first deploy'
