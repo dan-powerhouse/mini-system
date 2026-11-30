@@ -22,12 +22,13 @@ npm --prefix apps/identity run build
   exec node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
 ) &
 identity_pid=$!
+# shellcheck disable=SC2329  # invoked by the EXIT trap below
 cleanup() {
   kill "$identity_pid" 2>/dev/null || true
   wait "$identity_pid" 2>/dev/null || true
 }
 trap cleanup EXIT
-for attempt in {1..30}; do
+for _ in {1..30}; do
   if ! kill -0 "$identity_pid" 2>/dev/null; then
     echo 'The disposable Identity server exited during startup' >&2
     exit 1
