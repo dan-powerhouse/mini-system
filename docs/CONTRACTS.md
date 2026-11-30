@@ -1175,6 +1175,8 @@ MCP adapter uses SDK-supported tool result/error conventions. Do not leak the Da
 
 # 14. Process Kind publication and operational execution
 
+Process Kinds hold the company's capabilities and procedures (types `capability` and `procedure`); the platform-maintained system procedures and their installation rules are in [`registry/README.md`](../registry/README.md) and acceptance 121–124. Installation creates and updates definitions through `template_upsert`, `entity_create` and `entity_update`; it never publishes a version or creates a Process.
+
 A Process Kind is the Center's reusable standard, analogous to a versioned skill package. It is an entity of kind `process_kind`. A Process is an individual instantiation executed by an Edge. Many Processes can use the same standard; no Process is an entity, predicate endpoint, template reference target, Registry search result, export row or MCP Registry resource. No execution graph, workflow DAG or orchestration engine in scope now.
 
 ## 14.1 Storage contract

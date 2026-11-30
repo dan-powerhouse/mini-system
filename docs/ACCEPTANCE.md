@@ -161,6 +161,10 @@ Tests must exist at three levels: unit tests for schemas/pure logic, service int
 118. Real intended LLM client plus independent SDK harness complete representative supported business workflows without direct SQL/admin access.
 119. Repository migration IDs and hashes match the designated development installation; fresh provisioning, generated schema types and regression gates reproduce the approved release. No reset of Registry.
 120. Production rollout preserves the existing test project and meets deployment, security, monitoring, backup and recovery gates; execution remains unavailable unless its independent authorization and activation gates pass.
+121. The `capability` and `procedure` Process Kind templates install through `template_upsert` by an owner or admin only; an existing template only gains missing optional fields, and a conflicting field stops the installation.
+122. The platform procedures in `registry/process-kinds/` install as active `procedure` Process Kinds with `maintainer: platform` and the `system` tag, one audited create each, readable by every member; package validation rejects a wrong name, type, version, front matter or description.
+123. Reinstalling updates a platform-maintained procedure only when its package version changes and never changes one maintained by the workspace or archived; the company's own capabilities and procedures default to `maintainer: workspace`.
+124. Development and integration automation lives in `ops/` and `.github/workflows/` and is never registered as a Process Kind or exposed as an MCP tool.
 
 ## Stage gates
 
