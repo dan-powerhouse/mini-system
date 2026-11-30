@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **Congelado.** Os scripts de deploy daqui não devem mais ser executados contra produção. Os scripts atuais do mini-ID estão no repo mini-iD. A versão atual mora em **[dan-powerhouse/mini-iD](https://github.com/dan-powerhouse/mini-iD)**. Não faça deploy daqui: veja o aviso no [README da raiz](/README.md).
+
 # ops: development and integration automation
 
 Everything that builds, checks, deploys and maintains the mini system lives here, next to the GitHub workflows in [`.github/workflows`](../.github/workflows). None of it is Registry data: these scripts manage the platform's own infrastructure, so they are never registered as Process Kinds or exposed as MCP tools. The company's own capabilities and procedures, including the platform-maintained ones, are Registry Process Kinds; see [`registry/`](../registry/README.md).

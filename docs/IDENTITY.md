@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **Congelado.** Este documento descreve o mini-ID como era antes da mudança. A documentação atual está em `docs/IDENTITY.md` do mini-iD. A versão atual mora em **[dan-powerhouse/mini-iD](https://github.com/dan-powerhouse/mini-iD)**. Não faça deploy daqui: veja o aviso no [README da raiz](/README.md).
+
 # Identity provider (working designation only)
 
 The service has no product name, logo, public domain, or brand assignment. The current package contains both login and OAuth consent. The production target hosts them separately and shares login between the mini app surfaces. Supabase Auth remains the issuer and owns users, native credentials, OAuth clients, consent, sessions and refresh tokens. All five Registry kinds are unchanged.

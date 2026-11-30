@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **Congelado.** Esta tela de login é uma cópia antiga do mini-ID. A versão atual mora em **[dan-powerhouse/mini-iD](https://github.com/dan-powerhouse/mini-iD)**. Não faça deploy daqui: veja o aviso no [README da raiz](/README.md).
+
 # mini system identity UI
 
 Standalone Next.js App Router app for mini system’s authentication flows. It uses the supplied identity host’s Supabase Auth adapter and OAuth issuer.

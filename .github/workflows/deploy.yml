@@ -1,3 +1,5 @@
+# DESATIVADO em 30 nov 2026 (Actions → Deploy → disabled). Não reative: o deploy do mini-ID
+# mora em https://github.com/dan-powerhouse/mini-iD e este repo (mini-registry) está congelado.
 name: Deploy
 # Production deployment, automatic on every push to main and available as a manual button.
 # The plan job (no secrets) picks the parts that changed; the deploy job runs the same

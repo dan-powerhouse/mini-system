@@ -1,3 +1,9 @@
+> [!IMPORTANT]
+> **Repositório congelado (30 nov 2026).**
+> - **mini-ID** (login, OAuth, passkeys, banco Supabase e deploy) agora mora em **[dan-powerhouse/mini-iD](https://github.com/dan-powerhouse/mini-iD)**, em `https://id.danpowerhouse.com`. O código de identidade que ficou aqui é **histórico** e está desatualizado.
+> - **mini-registry** (workspace, grants, processos, Edge Functions) fica aqui, **congelado**: sem deploy e sem novas migrações. O banco Supabase é um só e quem aplica mudanças nele é o repo mini-iD.
+> - O **Deploy** deste repo está desativado em Actions. Não reative: ele reaplicaria configurações antigas sobre o mini-ID atual.
+
 # mini system
 
 mini system is a workspace registry for people, objects, process kinds, agents and apps. Its Supabase backend serves the browser experience and the custom MCP interface.

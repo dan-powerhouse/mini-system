@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **Congelado.** Este deploy está desativado. O deploy do mini-ID (backend, auth e tela) é feito pelo repo mini-iD. A versão atual mora em **[dan-powerhouse/mini-iD](https://github.com/dan-powerhouse/mini-iD)**. Não faça deploy daqui: veja o aviso no [README da raiz](/README.md).
+
 # Deploy
 
 Production deploys run automatically: every push to `main` deploys the parts that changed, after one approval in GitHub. The same script runs locally with the same settings and tool versions.
