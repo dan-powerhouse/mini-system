@@ -71,9 +71,10 @@ cat <<EOF
 This puts mini system in production:
   GitHub repository  ${repo}
   Supabase project   ${ref}
-Have ready: a Supabase access token  (https://supabase.com/dashboard/account/tokens)
-            a Cloudflare API token   (https://dash.cloudflare.com/profile/api-tokens,
-                                      template "Edit Cloudflare Workers", your account only)
+Secrets already in GitHub are kept. Only if one is missing will you be asked for:
+  a Supabase access token  (https://supabase.com/dashboard/account/tokens)
+  a Cloudflare API token   (https://dash.cloudflare.com/profile/api-tokens,
+                            template "Edit Cloudflare Workers", your account only)
 EOF
 ask 'Continue?' || fail 'nothing changed'
 
