@@ -126,10 +126,20 @@ deploy_backend() {
   fi
 
   step 'Backend 3/5 Edge Functions'
+  # config.toml keeps the functions disabled for the local stack and CI, and the CLI skips disabled
+  # functions, so publish from a temporary workdir whose config enables exactly these five.
   # Each function authenticates its own callers (config.toml sets verify_jwt = false).
+  local workdir=""
+  if ! $dry; then
+    workdir="$(mktemp -d)"
+    mkdir -p "$workdir/supabase"
+    cp -R supabase/functions "$workdir/supabase/functions"
+    python3 scripts/functions_deploy_config.py "$workdir/supabase/config.toml" "${FUNCTIONS[@]}"
+  fi
   for name in "${FUNCTIONS[@]}"; do
-    run supabase_cli functions deploy "$name" --project-ref "$ref" --no-verify-jwt --use-api
+    run supabase_cli --workdir "${workdir:-<copy of supabase/>}" functions deploy "$name" --project-ref "$ref" --no-verify-jwt --use-api
   done
+  [[ -n "$workdir" && -d "$workdir/supabase" ]] && rm -rf -- "$workdir"
 
   step 'Backend 4/5 MCP access-token hook'
   run python3 scripts/configure_mcp_auth.py plan --project-ref "$ref"

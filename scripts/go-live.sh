@@ -179,6 +179,16 @@ if grep -qx SUPABASE_SECRET_KEY <<< "$repo_secrets" &&
   gh secret delete SUPABASE_SECRET_KEY --repo "$repo" && echo '  Deleted SUPABASE_SECRET_KEY.'
 fi
 
+protect_main() {
+  gh api -X PUT "repos/${repo}/branches/main/protection" --input - >/dev/null <<EOF
+{"required_status_checks": {"strict": true, "contexts": ${REQUIRED_CHECKS}},
+ "enforce_admins": false,
+ "required_pull_request_reviews": {"required_approving_review_count": 0},
+ "restrictions": null, "allow_force_pushes": false, "allow_deletions": false}
+EOF
+  echo "  main protected: pull requests only; required checks ${REQUIRED_CHECKS}."
+}
+
 step '3/4 Merge the deploy rails and run the first deploy'
 if gh api "repos/${repo}/contents/.github/workflows/deploy.yml?ref=main" >/dev/null 2>&1; then
   echo '  The deploy workflow is already on main: every merge to main proposes a deploy.'
@@ -197,6 +207,9 @@ else
       gh pr edit "$number" --base main >/dev/null
       gh pr merge "$number" --merge
     done
+    # Protect main right after the merges, so a failing first deploy cannot leave it open.
+    protect_main
+    protected=true
     sha="$(gh api "repos/${repo}/commits/main" -q .sha)"
     echo '  Waiting for the deploy run...'
     run_id=""
@@ -226,13 +239,7 @@ else
 fi
 
 step '4/4 Branch protection on main'
-gh api -X PUT "repos/${repo}/branches/main/protection" --input - >/dev/null <<EOF
-{"required_status_checks": {"strict": true, "contexts": ${REQUIRED_CHECKS}},
- "enforce_admins": false,
- "required_pull_request_reviews": {"required_approving_review_count": 0},
- "restrictions": null, "allow_force_pushes": false, "allow_deletions": false}
-EOF
-echo "  main: pull requests only; required checks ${REQUIRED_CHECKS}."
+if [[ "${protected:-}" == true ]]; then echo '  Already applied after the merges.'; else protect_main; fi
 
 step 'Done'
 echo "  Backend:  https://${ref}.supabase.co"
