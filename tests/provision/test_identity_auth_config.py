@@ -92,8 +92,11 @@ class IdentityAuthConfigurationTest(unittest.TestCase):
 
 class IdentityPageCheckTest(unittest.TestCase):
     def serve(self, status, frame):
+        agents = self.agents = []
+
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
+                agents.append(self.headers.get("User-Agent", ""))
                 self.send_response(status)
                 if frame:
                     self.send_header("X-Frame-Options", frame)
@@ -112,6 +115,8 @@ class IdentityPageCheckTest(unittest.TestCase):
 
     def test_accepts_only_the_hardened_sign_in_page(self):
         identity.check_identity(self.serve(200, "DENY"))
+        self.assertTrue(self.agents[0].startswith("mini-system-deploy-verify/"))
+        self.assertNotIn("Python-urllib", self.agents[0])
         for status, frame in ((200, None), (404, "DENY"), (307, "DENY")):
             with self.assertRaises(ConfigError):
                 identity.check_identity(self.serve(status, frame))
