@@ -78,7 +78,7 @@ Secrets already in GitHub are kept. Only if one is missing will you be asked for
 EOF
 ask 'Continue?' || fail 'nothing changed'
 
-step '1/4 GitHub environment "production"'
+step '1/5 GitHub environment "production"'
 user_id="$(gh api user -q .id)"
 gh api -X PUT "repos/${repo}/environments/production" --input - >/dev/null <<EOF
 {"wait_timer": 0, "reviewers": [{"type": "User", "id": ${user_id}}],
@@ -89,7 +89,7 @@ if ! gh api "repos/${repo}/environments/production/deployment-branch-policies" -
 fi
 echo "  Reviewer: $(gh api user -q .login); deployments from main only."
 
-step '2/4 Secrets'
+step '2/5 Secrets'
 env_secrets="$(gh secret list --env production --repo "$repo" --json name -q '.[].name' 2>/dev/null || true)"
 repo_secrets="$(gh secret list --repo "$repo" --json name -q '.[].name' 2>/dev/null || true)"
 store() { printf '%s' "$2" | gh secret set "$1" --env production --repo "$repo"; echo "  Saved $1 in the production environment."; }
@@ -189,7 +189,7 @@ EOF
   echo "  main protected: pull requests only; required checks ${REQUIRED_CHECKS}."
 }
 
-step '3/4 Merge the deploy rails and run the first deploy'
+step '3/5 Merge the deploy rails and run the first deploy'
 if gh api "repos/${repo}/contents/.github/workflows/deploy.yml?ref=main" >/dev/null 2>&1; then
   echo '  The deploy workflow is already on main: every merge to main proposes a deploy.'
 else
@@ -238,8 +238,16 @@ else
   fi
 fi
 
-step '4/4 Branch protection on main'
+step '4/5 Branch protection on main'
 if [[ "${protected:-}" == true ]]; then echo '  Already applied after the merges.'; else protect_main; fi
+
+step '5/5 Workspace and MCP access for Claude and ChatGPT'
+echo '  Creates your workspace and grants the OAuth apps access, waiting while you connect them.'
+if ask '  Do it now?'; then
+  python3 scripts/bootstrap_access.py || echo '  Not finished. Run it again any time: python3 scripts/bootstrap_access.py'
+else
+  echo '  Skipped. Run it any time: python3 scripts/bootstrap_access.py'
+fi
 
 step 'Done'
 echo "  Backend:  https://${ref}.supabase.co"

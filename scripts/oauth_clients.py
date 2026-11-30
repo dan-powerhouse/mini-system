@@ -122,6 +122,7 @@ def sync(args, token):
             out.write("\n## OAuth apps\n\n| App | Client ID | Redirect URIs |\n|---|---|---|\n")
             for name, _, client_id, uris in rows:
                 out.write(f"| {name} | `{client_id}` | {uris} |\n")
+    return rows
 
 
 def main():
