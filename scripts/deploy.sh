@@ -4,7 +4,7 @@
 #
 #   bash scripts/deploy.sh all       [--dry-run]   resolve, backend, identity, verify
 #   bash scripts/deploy.sh resolve   [--dry-run]   find the Cloudflare account and workers.dev origin
-#   bash scripts/deploy.sh backend   [--dry-run]   migrations, Edge Functions, secrets, Auth
+#   bash scripts/deploy.sh backend   [--dry-run]   migrations, Edge Functions, secrets, Auth, OAuth apps
 #   bash scripts/deploy.sh identity  [--dry-run]   build and publish the Identity Worker
 #   bash scripts/deploy.sh verify    [--dry-run]   read-only checks of the live deployment
 #
@@ -105,12 +105,12 @@ supabase_credentials() {
 
 deploy_backend() {
   supabase_credentials
-  step 'Backend 1/5 Database migrations'
+  step 'Backend 1/6 Database migrations'
   run supabase_cli link --project-ref "$ref"
   # Lists the pending migrations; asks locally, and the environment approval covers CI.
   if $ci; then run supabase_cli db push --yes; else run supabase_cli db push; fi
 
-  step 'Backend 2/5 Exchange-cleanup secret (Edge secret and Vault)'
+  step 'Backend 2/6 Exchange-cleanup secret (Edge secret and Vault)'
   if $dry; then
     echo '  [dry-run] generate a random secret; set EXCHANGE_CLEANUP_SECRET; upsert Vault project_url and exchange_cleanup_secret'
   else
@@ -125,7 +125,7 @@ deploy_backend() {
     EXCHANGE_CLEANUP_SECRET="$secret" PROJECT_REF="$ref" PROJECT_URL="$project_url" python3 scripts/deploy_vault.py
   fi
 
-  step 'Backend 3/5 Edge Functions'
+  step 'Backend 3/6 Edge Functions'
   # config.toml keeps the functions disabled for the local stack and CI, and the CLI skips disabled
   # functions, so publish from a temporary workdir whose config enables exactly these five.
   # Each function authenticates its own callers (config.toml sets verify_jwt = false).
@@ -141,16 +141,23 @@ deploy_backend() {
   done
   [[ -n "$workdir" && -d "$workdir/supabase" ]] && rm -rf -- "$workdir"
 
-  step 'Backend 4/5 MCP access-token hook'
+  step 'Backend 4/6 MCP access-token hook'
   run python3 scripts/configure_mcp_auth.py plan --project-ref "$ref"
   run python3 scripts/configure_mcp_auth.py apply --project-ref "$ref"
 
-  step 'Backend 5/5 Auth URLs, OAuth server and passkeys for the Identity'
+  step 'Backend 5/6 Auth URLs, OAuth server and passkeys for the Identity'
   if identity_known; then
     run python3 scripts/configure_identity_auth.py plan --project-ref "$ref" --identity-origin "$IDENTITY_ORIGIN" --passkeys "$IDENTITY_PASSKEYS"
     run python3 scripts/configure_identity_auth.py apply --project-ref "$ref" --identity-origin "$IDENTITY_ORIGIN" --passkeys "$IDENTITY_PASSKEYS"
   else
     echo "  Skipped: the Identity origin is not known yet (run resolve first, or deploy all)."
+  fi
+
+  step 'Backend 6/6 OAuth apps (deploy/oauth-clients.json)'
+  if identity_known; then
+    run python3 scripts/oauth_clients.py apply --project-ref "$ref"
+  else
+    echo "  Skipped: the OAuth server is enabled together with the Identity Auth settings."
   fi
 }
 
