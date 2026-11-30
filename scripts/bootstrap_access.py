@@ -203,8 +203,10 @@ def main(argv=None, env=os.environ, ask=None, secret_input=getpass.getpass):
 
     try:
         publishable = setting("SUPABASE_PUBLISHABLE_KEY")
-        if not re.fullmatch(r"[a-z0-9]{20}", args.project_ref or "") or not publishable.startswith("sb_publishable_"):
-            raise ConfigError("deploy/production.env needs SUPABASE_PROJECT_REF and SUPABASE_PUBLISHABLE_KEY.")
+        if not re.fullmatch(r"[a-z0-9]{20}", args.project_ref or ""):
+            raise ConfigError("Use the 20-character Supabase project ref (SUPABASE_PROJECT_REF in deploy/production.env).")
+        if not publishable.startswith("sb_publishable_"):
+            raise ConfigError("deploy/production.env needs SUPABASE_PUBLISHABLE_KEY.")
         token = env.get("SUPABASE_ACCESS_TOKEN") or secret_input("  Supabase access token (hidden): ").strip()
         email = (args.email or ask("Your account email")).strip()
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
