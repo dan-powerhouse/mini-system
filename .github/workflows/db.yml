@@ -23,13 +23,13 @@ jobs:
       - run: npm ci --prefix apps/identity
       - run: npm ci --prefix tests/supabase/sdk
       - run: tests/supabase/sdk/node_modules/.bin/playwright install --with-deps chromium
-      - run: python3 -m unittest discover -s tests/provision -v
+      - run: python3 -m unittest discover -s ops/tests -v
       - run: supabase start
       - id: reset
         run: supabase db reset --local
-      - run: bash scripts/provision-native-local.sh --confirm-local
+      - run: bash ops/ci/provision-native-local.sh --confirm-local
       - run: supabase test db
-      - run: python3 scripts/check-migration-history.py
+      - run: python3 ops/ci/check-migration-history.py
       - run: supabase db lint --local --level error
       - if: ${{ !cancelled() && steps.reset.outcome == 'success' }}
         run: docker exec -i supabase_db_entitygraph-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/mcp/read_tools.sql
@@ -42,7 +42,7 @@ jobs:
       - if: ${{ !cancelled() && steps.reset.outcome == 'success' }}
         run: docker exec -i supabase_db_entitygraph-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/identity/oauth_dispatch.sql
       - if: ${{ !cancelled() && steps.reset.outcome == 'success' }}
-        run: bash scripts/check-application-ci.sh --confirm-disposable
+        run: bash ops/ci/check-application-ci.sh --confirm-disposable
       - if: always()
         run: supabase stop --no-backup
   postgres-regression:

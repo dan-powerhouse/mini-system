@@ -6,7 +6,7 @@ The ontology describes permitted kinds, subtypes, properties and relations; inst
 |---|---|---|
 | person | Human actor | employee, customer, supplier |
 | object | Resource, physical or digital | document, equipment, dataset |
-| process_kind | Reusable, centrally defined standard for work; never an execution | code_review, onboarding, research |
+| process_kind | Reusable, centrally defined standard for work; never an execution | capability, procedure (see below) |
 | agent | Intelligent or automated actor | coding_assistant, research_agent, monitor |
 | app | Software or service | saas, api, mcp_server |
 
@@ -46,6 +46,12 @@ Illustrative vocabulary (owner/admin decides actual configuration):
 | requires_agent | process_kind → agent |
 
 Additional examples `precedes`, `maintains`, `assigned_to`, `member_of` are available for administrators to define. Arrays express allowed Cartesian pairs, not arbitrary pair exceptions; if exclusions are needed, split predicates or approve a model change.
+
+## Capabilities and procedures
+
+Process Kinds use two types (owner-confirmed 2026-11-30, [Decisions](DECISIONS.md#capabilities-procedures-and-development-automation)): `capability`, what the company knows how to do (code review, research), and `procedure`, how it runs itself (onboarding, monthly close). Both templates have the optional fields `key`, `maintainer` (`platform` or `workspace`, default `workspace`) and `package_version`; `procedure` adds `executor`.
+
+The platform maintains the system procedures (workspace setup, onboarding of people, agents and apps) as packages in [`registry/process-kinds`](../registry/README.md). The owner's workspace setup installs them through the Registry API with `maintainer: platform` and the tag `system`. They are the only Process Kinds the platform installs; all others are created by the company. Development automation is never a Process Kind.
 
 ## Registry boundary
 

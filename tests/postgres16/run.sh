@@ -16,7 +16,7 @@ for migration in supabase/migrations/*.sql; do
   case "$migration" in *_execution_native.sql|*_process_execution_private.sql|*_execution_foreign_key_indexes.sql|*_native_platform.sql) continue;; esac
   psql -X -v ON_ERROR_STOP=1 -1 -f "$migration"
 done
-for suite in verify entity_rpc process_storage relations_rpc registry_reads workspace_access mcp_access registry_operations registry_paths registry_exchange registry_audit process_kind_publication; do
+for suite in verify entity_rpc process_storage relations_rpc registry_reads workspace_access mcp_access registry_operations registry_paths registry_exchange registry_audit process_kind_publication platform_procedures; do
   psql -X -v ON_ERROR_STOP=1 -f "tests/postgres16/$suite.sql"
 done
 psql -X -v ON_ERROR_STOP=1 -f tests/identity/authorization.sql

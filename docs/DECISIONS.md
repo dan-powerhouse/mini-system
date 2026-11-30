@@ -18,7 +18,16 @@ Technical working defaults: singular table names; public read surface with RLS, 
 
 - Process Kind is a registered reusable Center-defined standard, analogous to a skill package. Process is a many-to-one operational instantiation executed by Edges; it is never a Registry entity. Execution graph explicitly deferred until the rest is working.
 - Keep a separate Process table. Use immutable versioned standards so executions are reproducible. Exact package format, Edge identity/authorization, status transitions, dispatch, retry and lease policy are proposed implementation details; do not activate them until reviewed and tested.
-- Source migrations keep their exact IDs and SHA-256 hashes in `supabase/migration-manifest.json`, checked by `scripts/check-migration-history.py`. Never replay or rewrite an applied migration; append reviewed forward migrations. Preserve Registry. A fresh installation applies all of them on a real Supabase stack.
+- Source migrations keep their exact IDs and SHA-256 hashes in `supabase/migration-manifest.json`, checked by `ops/ci/check-migration-history.py`. Never replay or rewrite an applied migration; append reviewed forward migrations. Preserve Registry. A fresh installation applies all of them on a real Supabase stack.
+
+## Capabilities, procedures and development automation
+
+Owner-confirmed (2026-11-30):
+
+- Process Kinds hold the company's capabilities and procedures as skill-like packages. Two Process Kind types: `capability` (what the company knows how to do) and `procedure` (how it runs itself). Their templates are in [`registry/process-kinds/templates.json`](../registry/process-kinds/templates.json); every field is optional, so the company's own Process Kinds of these types stay simple.
+- System workflows (workspace setup, onboarding of people, agents and apps) are platform-maintained procedures, not a separate store. They are versioned in [`registry/process-kinds/`](../registry/README.md) and installed into a workspace by the owner's setup (`ops/deploy/bootstrap_access.py`) through the public Registry API, never by a migration or seed. Installed procedures carry `maintainer: platform` and the tag `system`; the platform updates them only when the package version changes. Setting `maintainer: workspace` hands one over to the company, after which the platform never changes it; archived ones are also left alone.
+- The platform code that carries a system procedure out (Registry RPCs, the Identity, the setup script) is its executor. Installing a procedure starts nothing. Publishing immutable package versions and recording Process executions stay disabled until approved.
+- Development and integration automation (CI, deploy, maintenance and their tests) lives in [`ops/`](../ops/README.md) and `.github/workflows/`. It manages the platform's infrastructure, so it is never a Process Kind, Registry entity or MCP tool.
 
 ## Exchange implementation boundary
 
